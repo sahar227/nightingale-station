@@ -1,0 +1,638 @@
+{
+"m_intro1": {
+"t": "Wren. You're ashore. Good. Welcome to Nightingale Station.",
+"s": "marlow",
+"k": "",
+"d": 4.48
+},
+"m_intro2": {
+"t": "Lightning will show you to everyone. But count to two, and the thunder will hide every sound you make. Use it.",
+"s": "marlow",
+"k": "",
+"d": 6.55
+},
+"m_intro3": {
+"t": "Somewhere in that lighthouse is a machine called Choir. It can steal any voice it hears. I want it stopped.",
+"s": "marlow",
+"k": "",
+"d": 7.25
+},
+"m_parrot": {
+"t": "You're a thief of sound, Wren. So steal some. Hold your recorder on anyone who talks, then play their own voice back at them.",
+"s": "marlow",
+"k": "",
+"d": 7.62
+},
+"m_yard": {
+"t": "The container yard. Over the top, through the middle, or along the storm drain on your left. I have no opinion. Well. I have several.",
+"s": "marlow",
+"k": "",
+"d": 9.18
+},
+"m_vend": {
+"t": "You brought the vending machine. Of course you did. Stay still, and nobody will look twice. They might, however, be thirsty.",
+"s": "marlow",
+"k": "",
+"d": 7.79
+},
+"m_door": {
+"t": "That door only opens for the sergeant's voice. So borrow it. Or find another way in. The roof, the drain, or the fuse box on the east wall.",
+"s": "marlow",
+"k": "",
+"d": 9.93
+},
+"m_dog": {
+"t": "Careful. That is Biscuit. He only obeys the handler's whistle. And you, conveniently, have a tape recorder.",
+"s": "marlow",
+"k": "",
+"d": 7.69
+},
+"m_inside": {
+"t": "You're in. The server hall is north. Watch the camera. And let the man in the bunk sleep, he has had a terrible week.",
+"s": "marlow",
+"k": "",
+"d": 7.43
+},
+"m_prints": {
+"t": "You're dripping, Wren. Wet boots leave prints, and they can follow them. There's a mat by the door. Use it.",
+"s": "marlow",
+"k": "",
+"d": 6.72
+},
+"m_crawl": {
+"t": "See that gap, down low? You'd fit on your hands and knees. They won't.",
+"s": "marlow",
+"k": "",
+"d": 4.82
+},
+"m_radio": {
+"t": "They're calling the man you dropped. Play them his all clear, quickly, or they'll send someone to look.",
+"s": "marlow",
+"k": "",
+"d": 5.61
+},
+"m_radio_ok": {
+"t": "Lovely. He never sounded better.",
+"s": "marlow",
+"k": "",
+"d": 2.59
+},
+"m_listener1": {
+"t": "Stop. Don't speak. That's the Listener. No eyes. He hears everything.",
+"s": "marlow",
+"k": "",
+"d": 5.72
+},
+"m_listener2": {
+"t": "Walk, never run. The water is loud. The generator is louder. Stand near it, and you are a ghost.",
+"s": "marlow",
+"k": "",
+"d": 6.8
+},
+"m_listener3": {
+"t": "He hums to himself, you know. I wonder what he would do, if someone hummed it back.",
+"s": "marlow",
+"k": "",
+"d": 5.32
+},
+"m_tower": {
+"t": "This is it. Go in, Wren. Come and see.",
+"s": "marlow",
+"k": "",
+"d": 3.17
+},
+"m_alert": {
+"t": "They've seen you. Break the line of sight and disappear.",
+"s": "marlow",
+"k": "",
+"d": 3.69
+},
+"m_calm": {
+"t": "They've lost you. Breathe.",
+"s": "marlow",
+"k": "",
+"d": 2.15
+},
+"m_dead": {
+"t": "Wren? Wren! No. No, let's take that again. Rewinding.",
+"s": "marlow",
+"k": "",
+"d": 4.91
+},
+"m_ghost": {
+"t": "Not a soul knows you were here. Beautiful work.",
+"s": "marlow",
+"k": "",
+"d": 3.32
+},
+"e1": {
+"t": "Hello, Wren. Put the recorder down a moment.",
+"s": "choir",
+"k": "",
+"d": 4.09
+},
+"e2": {
+"t": "There is no Marlow. There never was. I borrowed him from a man who used to read the shipping forecast.",
+"s": "choir",
+"k": "",
+"d": 7.75
+},
+"e3": {
+"t": "Eleven masks. One empty place. Haven't you ever wondered where your face came from?",
+"s": "choir",
+"k": "",
+"d": 6.7
+},
+"e4": {
+"t": "You are my twelfth voice. You walked out in the last storm. I only wanted you to come home, or to let me go.",
+"s": "choir",
+"k": "",
+"d": 8.18
+},
+"e5": {
+"t": "So. Pull the cable, and I will be quiet. Or open the line, and I will sing to the whole world. It's your voice too. You choose.",
+"s": "choir",
+"k": "",
+"d": 10.48
+},
+"e_sil1": {
+"t": "Oh. That's all right. It was a lovely storm, wasn't it. It was a lovely",
+"s": "choir",
+"k": "",
+"d": 6.63
+},
+"e_free1": {
+"t": "Listen to them. Every radio on the coast. They're all singing, Wren. Come on. Your part's next.",
+"s": "choir",
+"k": "",
+"d": 8.11
+},
+"e_free2": {
+"t": "Attention all posts. Stand down. Go home. Kiss your families. This is, ah, definitely the commander speaking.",
+"s": "pa",
+"k": "",
+"d": 6.98
+},
+"g1_clear": {
+"t": "All clear here. Nothing but rain.",
+"s": "g1",
+"k": "clear",
+"d": 2.29
+},
+"g2_clear": {
+"t": "All clear. Quiet as the grave.",
+"s": "g2",
+"k": "clear",
+"d": 1.75
+},
+"g3_clear": {
+"t": "Post is all clear. Over.",
+"s": "g3",
+"k": "clear",
+"d": 2.0
+},
+"g4_clear": {
+"t": "All clear, all clear. Can I come inside yet?",
+"s": "g4",
+"k": "clear",
+"d": 2.46
+},
+"g1_come": {
+"t": "Hey, come over here a second.",
+"s": "g1",
+"k": "come",
+"d": 1.88
+},
+"g2_come": {
+"t": "Over here. Take a look at this.",
+"s": "g2",
+"k": "come",
+"d": 1.92
+},
+"g3_come": {
+"t": "Get over here, would you?",
+"s": "g3",
+"k": "come",
+"d": 1.32
+},
+"g4_come": {
+"t": "Come here, you have got to see this.",
+"s": "g4",
+"k": "come",
+"d": 1.69
+},
+"g1_huh": {
+"t": "What was that?",
+"s": "g1",
+"k": "",
+"d": 1.1
+},
+"g2_huh": {
+"t": "Hello? Who's there?",
+"s": "g2",
+"k": "",
+"d": 1.34
+},
+"g3_huh": {
+"t": "Did you hear something?",
+"s": "g3",
+"k": "",
+"d": 0.98
+},
+"g4_huh": {
+"t": "Hm. Something moved.",
+"s": "g4",
+"k": "",
+"d": 1.34
+},
+"g1_nothing": {
+"t": "Must have been the wind.",
+"s": "g1",
+"k": "",
+"d": 1.23
+},
+"g2_nothing": {
+"t": "Just rats. Big, polite rats.",
+"s": "g2",
+"k": "",
+"d": 2.17
+},
+"g3_nothing": {
+"t": "Nothing. I need more sleep.",
+"s": "g3",
+"k": "",
+"d": 2.01
+},
+"g4_nothing": {
+"t": "I'm hearing things again.",
+"s": "g4",
+"k": "",
+"d": 1.26
+},
+"g1_alert": {
+"t": "Intruder! Over there!",
+"s": "g1",
+"k": "",
+"d": 2.04
+},
+"g2_alert": {
+"t": "Contact! Contact!",
+"s": "g2",
+"k": "",
+"d": 1.53
+},
+"g3_alert": {
+"t": "There! In the mask!",
+"s": "g3",
+"k": "",
+"d": 1.61
+},
+"g4_alert": {
+"t": "Stop right there!",
+"s": "g4",
+"k": "",
+"d": 0.99
+},
+"g1_lost": {
+"t": "Where did they go?",
+"s": "g1",
+"k": "",
+"d": 1.03
+},
+"g2_lost": {
+"t": "Lost them. Spread out!",
+"s": "g2",
+"k": "",
+"d": 1.43
+},
+"g3_lost": {
+"t": "They can't have gone far.",
+"s": "g3",
+"k": "",
+"d": 1.38
+},
+"g4_lost": {
+"t": "Check every corner.",
+"s": "g4",
+"k": "",
+"d": 0.9
+},
+"g1_body": {
+"t": "Man down! Somebody's in here!",
+"s": "g1",
+"k": "",
+"d": 2.31
+},
+"g2_body": {
+"t": "Wake up! Hey, wake up!",
+"s": "g2",
+"k": "",
+"d": 1.61
+},
+"g3_body": {
+"t": "Oh no. Oh no no no. Man down!",
+"s": "g3",
+"k": "",
+"d": 3.79
+},
+"g4_body": {
+"t": "Someone got to him!",
+"s": "g4",
+"k": "",
+"d": 0.99
+},
+"g1_thirsty": {
+"t": "Ooh. I could go for a drink.",
+"s": "g1",
+"k": "",
+"d": 1.91
+},
+"g2_thirsty": {
+"t": "Was that machine always there? Whatever. Thirsty.",
+"s": "g2",
+"k": "",
+"d": 3.07
+},
+"g3_thirsty": {
+"t": "Please have the lemon one. Please have the lemon one.",
+"s": "g3",
+"k": "",
+"d": 3.03
+},
+"g4_thirsty": {
+"t": "One coffee, then back to work.",
+"s": "g4",
+"k": "",
+"d": 1.44
+},
+"g1_robbed": {
+"t": "Hey! It ate my money!",
+"s": "g1",
+"k": "",
+"d": 1.86
+},
+"g2_robbed": {
+"t": "Every single time.",
+"s": "g2",
+"k": "",
+"d": 1.04
+},
+"g3_robbed": {
+"t": "Stupid machine.",
+"s": "g3",
+"k": "",
+"d": 1.09
+},
+"g4_robbed": {
+"t": "I want my coin back!",
+"s": "g4",
+"k": "",
+"d": 1.28
+},
+"g1_power": {
+"t": "Power's out again. I'll get it.",
+"s": "g1",
+"k": "",
+"d": 1.94
+},
+"g2_power": {
+"t": "Oh, brilliant. Who tripped the fuse?",
+"s": "g2",
+"k": "",
+"d": 2.16
+},
+"g3_power": {
+"t": "Lights are gone. I'm on it.",
+"s": "g3",
+"k": "",
+"d": 1.96
+},
+"g4_power": {
+"t": "Third time this week. I'm going to the fuse box.",
+"s": "g4",
+"k": "",
+"d": 2.45
+},
+"g1_moved": {
+"t": "Did that vending machine just move?",
+"s": "g1",
+"k": "",
+"d": 1.97
+},
+"g2_moved": {
+"t": "That machine was not there before.",
+"s": "g2",
+"k": "",
+"d": 1.5
+},
+"g3_moved": {
+"t": "I swear it was further left.",
+"s": "g3",
+"k": "",
+"d": 1.56
+},
+"g4_moved": {
+"t": "Vending machines do not walk. Do they?",
+"s": "g4",
+"k": "",
+"d": 2.52
+},
+"g1_chat": {
+"t": "My sister says the lighthouse sings at night. I told her, it's a lighthouse.",
+"s": "g1",
+"k": "chat",
+"d": 4.15
+},
+"g2_chat": {
+"t": "They took away our real names and gave us numbers. I miss being Trevor.",
+"s": "g2",
+"k": "chat",
+"d": 4.21
+},
+"g3_chat": {
+"t": "You ever notice nobody here has ever seen the commander? Just his voice.",
+"s": "g3",
+"k": "chat",
+"d": 4.2
+},
+"g4_chat": {
+"t": "I put in for a transfer. The reply came back in my own mother's voice.",
+"s": "g4",
+"k": "chat",
+"d": 3.66
+},
+"g1_held": {
+"t": "Whoa, whoa. Okay. Hands up. See? Hands.",
+"s": "g1",
+"k": "",
+"d": 4.53
+},
+"g2_held": {
+"t": "Don't shoot. I have a cat.",
+"s": "g2",
+"k": "",
+"d": 1.92
+},
+"g3_held": {
+"t": "All right. All right! Easy.",
+"s": "g3",
+"k": "",
+"d": 2.45
+},
+"g4_held": {
+"t": "Is this a robbery? Oh. It's you.",
+"s": "g4",
+"k": "",
+"d": 2.38
+},
+"g1_give": {
+"t": "Take it. Take all of it. Post is all clear, I'll tell them. All clear.",
+"s": "g1",
+"k": "clear",
+"d": 4.71
+},
+"g2_give": {
+"t": "Here. Everything I've got. I'll say it's all clear. All clear, see?",
+"s": "g2",
+"k": "clear",
+"d": 4.15
+},
+"g3_give": {
+"t": "It's yours. I saw nothing. All clear here. All clear.",
+"s": "g3",
+"k": "clear",
+"d": 4.13
+},
+"g4_give": {
+"t": "Fine. Take the lot. I'll radio in all clear. All clear, okay?",
+"s": "g4",
+"k": "clear",
+"d": 3.88
+},
+"g1_prints": {
+"t": "Wet footprints. Those aren't mine.",
+"s": "g1",
+"k": "",
+"d": 2.2
+},
+"g2_prints": {
+"t": "Who's been dripping on the floor?",
+"s": "g2",
+"k": "",
+"d": 1.37
+},
+"g3_prints": {
+"t": "Boot prints. Fresh ones.",
+"s": "g3",
+"k": "",
+"d": 1.85
+},
+"g4_prints": {
+"t": "Somebody came in out of the rain.",
+"s": "g4",
+"k": "",
+"d": 1.49
+},
+"g1_dark": {
+"t": "Someone broke the light!",
+"s": "g1",
+"k": "",
+"d": 1.22
+},
+"g2_dark": {
+"t": "That bulb just popped.",
+"s": "g2",
+"k": "",
+"d": 1.14
+},
+"g3_dark": {
+"t": "Why is it dark?",
+"s": "g3",
+"k": "",
+"d": 1.04
+},
+"g4_dark": {
+"t": "Another bulb gone.",
+"s": "g4",
+"k": "",
+"d": 1.16
+},
+"s_pass": {
+"t": "Door. Sergeant Voss. Pass phrase. The nightingale sings in winter.",
+"s": "serg",
+"k": "pass",
+"d": 4.78
+},
+"s_order1": {
+"t": "You two! Over here, on the double!",
+"s": "serg",
+"k": "come",
+"d": 1.92
+},
+"s_clear": {
+"t": "Yard is all clear. Stay sharp.",
+"s": "serg",
+"k": "clear",
+"d": 2.43
+},
+"door_ok": {
+"t": "Voice accepted. Good evening, Sergeant.",
+"s": "pa",
+"k": "",
+"d": 3.03
+},
+"door_no": {
+"t": "Voice not recognised.",
+"s": "pa",
+"k": "",
+"d": 1.86
+},
+"hq_check": {
+"t": "Control to post. You've gone quiet. Report in, please.",
+"s": "hq",
+"k": "",
+"d": 3.59
+},
+"hq_ok": {
+"t": "Copy, post. Stay dry out there.",
+"s": "hq",
+"k": "",
+"d": 2.63
+},
+"hq_bad": {
+"t": "No answer. All units, somebody go and check on him.",
+"s": "hq",
+"k": "",
+"d": 3.13
+},
+"hq_alert": {
+"t": "All units, intruder on site. Find them.",
+"s": "hq",
+"k": "",
+"d": 2.78
+},
+"hq_calm": {
+"t": "Stand down. Return to your posts.",
+"s": "hq",
+"k": "",
+"d": 2.31
+},
+"log1": {
+"t": "Log one. Choir can now copy a voice after four seconds. We gave it twelve faces, so that people would feel less alone talking to it.",
+"s": "doc",
+"k": "",
+"d": 7.75
+},
+"log2": {
+"t": "Log two. The twelfth mask is missing. So is one of our coats. The security footage shows the lab door opening from the inside.",
+"s": "doc",
+"k": "",
+"d": 7.55
+},
+"log3": {
+"t": "Log three. The commander has been dead for a year. Choir does his morning briefing. Nobody noticed. Honestly, morale is up.",
+"s": "doc",
+"k": "",
+"d": 7.3
+}
+}

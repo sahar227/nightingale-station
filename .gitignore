@@ -1,0 +1,17 @@
+# caches and rebuildable output
+.godot/
+node_modules/
+.venv/
+__pycache__/
+build/*
+!build/shaders.json.gz
+# raw downloads used by the asset scripts
+tools/raw/
+# test renders and logs
+game/dev/**/*.png
+game/dev/**/*.jpg
+game/dev/**/*.gif
+game/dev/**/*.import
+game/dev/film/
+game/dev/log_*.txt
+*.log

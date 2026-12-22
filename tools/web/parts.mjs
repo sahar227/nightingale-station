@@ -1,0 +1,2 @@
+import {NodeIO} from '@gltf-transform/core'; import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS); for(const f of process.argv.slice(2)){const d=await io.read(f); console.log(f.split('/').pop()); for(const n of d.getRoot().listNodes()) if(n.getMesh()) console.log(' ',n.getName(),n.getMesh().listPrimitives().map(p=>(p.getMaterial()?.getName())+':'+(p.getIndices()?.getCount()/3|0)+(p.getAttribute('COLOR_0')?'c':'')+(p.getAttribute('TEXCOORD_0')?'u':'')).join(' '), n.getSkin()?'skin':'')}

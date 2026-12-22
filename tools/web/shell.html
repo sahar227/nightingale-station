@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>$GODOT_PROJECT_NAME</title>
+$GODOT_HEAD_INCLUDE
+<style>
+html,body{margin:0;height:100%;background:#05080c;overflow:hidden;color:#dfe6ea;font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+canvas{display:block;outline:none;width:100%;height:100%}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 7.5vw;background:radial-gradient(120% 90% at 78% 30%,#16263a 0,#0a1119 45%,#05080c 100%);transition:opacity .8s}
+#cred{position:absolute;left:7.5vw;right:7.5vw;bottom:24px;color:#75828c;font-size:12px}
+#load.gone{opacity:0;pointer-events:none}
+h1{font-size:clamp(38px,7vw,112px);line-height:1;margin:0;font-weight:800;letter-spacing:.01em}
+h2{font-size:clamp(15px,2.2vw,36px);margin:.3em 0 1.6em;font-weight:400;letter-spacing:.62em;color:#f0b04a}
+#bar{width:min(520px,80vw);height:3px;background:#ffffff1f}#fill{height:100%;width:0;background:#f0b04a;transition:width .25s}
+#msg{margin-top:14px;color:#aeb9c1}#keys{margin-top:34px;color:#8b98a2;font-size:14px;max-width:820px}#keys b{color:#dfe6ea;font-weight:600}
+</style></head><body>
+<canvas id="canvas" tabindex="0">This browser cannot show the game.</canvas>
+<div id="load"><div id="cred">Voices: Piper TTS, LibriTTS-R voice (CC BY 4.0). Motion: CMU Graphics Lab Motion Capture Database. Textures: ambientCG (CC0). Made with Godot.</div><h1>NIGHTINGALE</h1><h2>STATION</h2><div id="bar"><div id="fill"></div></div><div id="msg" role="status">Starting</div>
+<div id="keys"><b>WASD</b> move &nbsp; <b>Shift</b> run &nbsp; <b>C</b> crouch &nbsp; <b>X</b> crawl &nbsp; <b>E</b> use &nbsp; <b>H</b> all controls. Plays best with headphones and a mouse.</div></div>
+<script src="$GODOT_URL"></script>
+<script>
+/* Shader warm-up. Windows browsers translate every shader to Direct3D, one after another, while the game stands still.
+   1. The engine also builds "everything on" versions of each material, with area lights. The game has none, so these are never drawn: strip them.
+   2. shaders.json.gz lists the ones that are drawn. Build them side by side while the game downloads; the engine then finds them ready. */
+const OMNI='#define DISABLE_LIGHT_OMNI\n', SPOT='#define DISABLE_LIGHT_SPOT\n', AREA='#define DISABLE_LIGHT_AREA\n';
+const canon=t=>{ if(!t.includes('MAX_FORWARD_LIGHTS')||!t.includes('#define BASE_PASS')) return t; const h=t.indexOf('#define MAX_DECALS'); let a=t.slice(0,h+400), b=t.slice(h+400);
+ if(a.includes(AREA)&&!a.includes('\n#define CANON')) a=a.replace(OMNI,'').replace(SPOT,'');   /* one shader for "with" and "without" each light type: the counts are set to 0 instead */
+ else if(!a.includes(AREA)) a=a.replace(/#define (USE_INSTANCING|MODE_RENDER_DEPTH) *\n/g,'').replace('\n','\n'+AREA+OMNI+SPOT+'#define DISABLE_LIGHT_DIRECTIONAL\n#define MODE_RENDER_DEPTH\n#define CANON\n').replace(/\n\s*\n/g,'\n');
+ return a+b};
+
+/* The engine repeats the same uniform values for every object and asks the GPU for state it set itself. Remember both here: far fewer calls to push through. */
+(()=>{const P=WebGL2RenderingContext.prototype, en=P.enable, di=P.disable, gp=P.getParameter, bf=P.bindFramebuffer; let sc=false, fb=null; const SC=P.SCISSOR_TEST, FB=P.DRAW_FRAMEBUFFER_BINDING;
+ P.enable=function(k){if(k===SC){if(sc) return; sc=true} en.call(this,k)}; P.disable=function(k){if(k===SC){if(!sc) return; sc=false} di.call(this,k)};
+ P.bindFramebuffer=function(t,f){if(t!==this.READ_FRAMEBUFFER) fb=f; bf.call(this,t,f)}; P.getParameter=function(k){return k===SC?sc:k===FB?fb:gp.call(this,k)};
+ for(const n of ['uniform1ui','uniform1i','uniform1f']){const f=P[n]; P[n]=function(l,v){if(l===null||l===undefined) return; if(l.c===v) return; l.c=v; f.call(this,l,v)}}
+ for(const [n,c] of [['uniform2fv',2],['uniform3fv',3],['uniform4fv',4]]){const f=P[n]; P[n]=function(l,d,o,z){if(l===null||l===undefined) return; o=o||0; const m=z||d.length-o; if(m!==c){l.c=null; f.call(this,l,d,o,z||0); return}
+  const p=l.c||(l.c=new Float32Array(c).fill(NaN)); let same=true; for(let i=0;i<c;i++) if(p[i]!==d[o+i]){same=false; p[i]=d[o+i]} if(!same) f.call(this,l,p)}} })();
+const CFG=$GODOT_CONFIG, el=i=>document.getElementById(i), part={dl:0,sh:0}; let phase='Loading';
+const show=()=>{el('fill').style.width=Math.round((part.dl*.55+part.sh*.45)*100)+'%'; el('msg').textContent=phase};
+const gunzip=r=>r.body.pipeThrough(new DecompressionStream('gzip'));
+/* Programs built early live in the game's own context; when the engine links the same source it is handed the finished one. */
+const ready=new Map(); let gl=null;
+function adopt(){ const P=WebGL2RenderingContext.prototype, src=new WeakMap(), ss=P.shaderSource, at=P.attachShader, lk=P.linkProgram, tf=P.transformFeedbackVaryings, dp=P.deleteProgram;
+ P.shaderSource=function(s,t){const o=t; t=canon(t); src.set(s,t); s.zero=t===o||t.includes('\n#define CANON')?0:(o.includes(OMNI)?1:0)+(o.includes(SPOT)?2:0); return ss.call(this,s,t)};
+ const cs=P.compileShader, late=new WeakSet(); P.compileShader=function(s){ if(this.warming||!known.has(src.get(s))) return cs.call(this,s); late.add(s)};   /* do not compile again what is already built */
+ const sp=P.getShaderParameter; P.getShaderParameter=function(s,k){return late.has(s)&&k===this.COMPILE_STATUS?true:sp.call(this,s,k)};
+ P.attachShader=function(p,s){ (p.sh||(p.sh=[])).push(s); p.zero=s.zero; return at.call(this,p.real||p,s)};
+ P.transformFeedbackVaryings=function(p,...a){p.tf=1; return tf.call(this,p,...a)};
+ P.linkProgram=function(p){ if(!this.warming&&!p.tf&&p.sh&&p.sh.length===2){ const t=p.sh.map(s=>src.get(s)); const v=known.get(t[0])==='f'?[t[1],t[0]]:t, l=ready.get(v[0]+v[1]); if(l&&l.length){p.real=l.length>1?l.pop():l[0]; if(!l.used){l.used=1; (window.adopted||(window.adopted=[])).push(l.id)} return} }
+  for(const s of p.sh||[]) if(late.has(s)){late.delete(s); cs.call(this,s)} return lk.call(this,p)};
+ for(const k of ['getProgramParameter','getUniformBlockIndex','uniformBlockBinding','getProgramInfoLog','getActiveUniform','getActiveUniforms','getAttribLocation','getActiveAttrib','getActiveUniformBlockParameter','getActiveUniformBlockName','getUniformIndices','getFragDataLocation','validateProgram','getUniform','detachShader']){const f=P[k]; P[k]=function(p,...a){return f.call(this,p&&p.real||p,...a)}}
+ const ul=P.getUniformLocation; P.getUniformLocation=function(p,n){const q=p.real||p; const m=q.locs||(q.locs=new Map()); if(!m.has(n)) m.set(n,ul.call(this,q,n)); return m.get(n)};
+ const up=P.useProgram; P.useProgram=function(p){ up.call(this,p&&p.real||p); if(p&&p.zero){ if(p.zero&1) this.uniform1ui(this.getUniformLocation(p,'omni_light_count'),0); if(p.zero&2) this.uniform1ui(this.getUniformLocation(p,'spot_light_count'),0)}};
+ P.deleteProgram=function(p){ if(p&&p.real) return; return dp.call(this,p)} }
+const known=new Map();
+let first; const firstReady=new Promise(r=>first=r);
+async function warm(){
+ try{ const r=await fetch('shaders.json.gz'); if(!r.ok){adopt(); return} const m=JSON.parse(await new Response(gunzip(r)).text()), text=a=>a.map(i=>m.lines[i]).join('\n');
+  const cv=el('canvas'), gc=cv.getContext.bind(cv); cv.getContext=(t,o)=>{const c=gc(t,o); if(c&&c===gl){const g=c.getContextAttributes(); for(const k of ['alpha','depth','stencil','antialias','premultipliedAlpha','preserveDrawingBuffer']) if(o&&o[k]!==undefined&&!!o[k]!==g[k]) console.log('CONTEXT MISMATCH '+k+' wants '+o[k])} return c};
+  gl=gc('webgl2',{alpha:false,depth:true,stencil:false,antialias:false,premultipliedAlpha:true,preserveDrawingBuffer:true,powerPreference:'high-performance'}); const E=gl&&gl.getExtension('KHR_parallel_shader_compile'); if(!E) return; gl.getSupportedExtensions().forEach(x=>{if(/multiview|parallel/.test(x)) gl.getExtension(x)}); adopt();
+  const all=m.programs, need=Math.min(m.first||all.length,all.length); let N=Math.max(3,Math.min(12,(navigator.hardwareConcurrency||4))); let live=[],i=0,done=0,go=0; const t0=performance.now();
+  while(done<all.length){ gl.warming=true; if(live.length<N&&i<all.length){const p=gl.createProgram(), v=text(all[i][0]), f=text(all[i][1]); known.set(v,'v'); known.set(f,'f'); p.key=v+f; p.id=i; for(const [k,t] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const s=gl.createShader(k); gl.shaderSource(s,t); gl.compileShader(s); gl.attachShader(p,s)} gl.linkProgram(p); live.push(p); i++} gl.warming=false;
+   live=live.filter(p=>{if(!gl.getProgramParameter(p,E.COMPLETION_STATUS_KHR)) return true; done++; if(gl.getProgramParameter(p,gl.LINK_STATUS)) {const l=[p]; l.id=p.id; ready.set(p.key,l)}; return false}); part.sh=Math.min(1,done/need); if(!go) show(); if(!go&&(done>=need||performance.now()-t0>90000)){console.log('WARM first '+done+' in '+Math.round(performance.now()-t0)+' ms'); go=1; N=2; first()} await new Promise(r=>setTimeout(r,go?30:2))}
+  console.log('WARM '+done+'/'+all.length+' shaders in '+Math.round(performance.now()-t0)+' ms');
+ }catch(e){console.log('warm-up skipped: '+e)} finally{part.sh=1; first()} }
+/* the engine is stored gzipped so that any plain web host serves it small */
+const of=window.fetch; window.fetch=async(u,o)=>{ if(!String(u.url||u).endsWith('.wasm')) return of(u,o); const r=await of(String(u.url||u)+'.gz',o); return r.ok?new Response(gunzip(r),{status:200,headers:{'Content-Type':'application/wasm'}}):r};
+(async()=>{ const miss=Engine.getMissingFeatures({threads:$GODOT_THREADS_ENABLED});
+ if(miss.length||!window.DecompressionStream){phase='This browser is missing something the game needs: '+(miss.join(', ')||'DecompressionStream')+'. A current Chrome, Edge or Firefox will work.'; show(); return}
+ CFG.onProgress=(a,b)=>{if(b>0){part.dl=Math.min(1,a/b); show()}}; const e=new Engine(CFG), pck=CFG.mainPack||CFG.executable+'.pck'; phase='Loading the station'; show();
+ try{ warm(); await Promise.all([e.init(CFG.executable),e.preloadFile(pck,pck,CFG.fileSizes[pck])]); part.dl=1; phase='Preparing the lights'; show(); await firstReady; phase='Opening the gate'; show(); await new Promise(r=>setTimeout(r,60));
+  await e.start({args:['--main-pack',pck,...(CFG.args||[])],canvas:el('canvas')}); }
+ catch(x){phase='The game could not start: '+(x.message||x); show(); return}
+ window.gameReady=()=>{el('load').classList.add('gone'); el('canvas').focus(); setTimeout(()=>el('load').remove(),1000)}; if(window.readyEarly) gameReady() })();
+addEventListener('contextmenu',e=>e.preventDefault()); addEventListener('keydown',e=>{if((e.ctrlKey&&['s','d','e','r','f'].includes(e.key.toLowerCase())&&document.pointerLockElement)||e.key==='Tab') e.preventDefault()});
+</script></body></html>

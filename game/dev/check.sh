@@ -1,0 +1,1 @@
+timeout 40 /d/Programs/Godot/Godot_v4.8-stable_win64_console.exe --headless -s res://dev/check.gd 2>&1 | grep -A2 -E "SCRIPT ERROR|Parse" | grep -vE "backtrace|^--|Identifier not found: G$" | head -${1:-30}
