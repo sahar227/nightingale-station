@@ -74,4 +74,4 @@ This copies the project to `build/web_src`, slims the characters (`tools/web/sli
 - `tools/web/shell.html` is the page. It prepares the shaders in parallel while the game loads. The list of shaders is `build/shaders.json.gz`: keep that file. If you add materials, run `tools/web/try.sh` (with `tools/web/serve.py` running) to record the new ones, then rebuild. A missing shader only causes a short hitch.
 - `node tools/web/play.cjs` plays the start of the page automatically in Edge.
 
-The public page is the `gh-pages` branch, which holds only the contents of `build/web`.
+The public page is the `gh-pages` branch, which holds only the contents of `build/web`. After rebuilding, `bash tools/web/publish.sh` updates it.
