@@ -1,57 +1,123 @@
 {
 "m_intro1": {
-"t": "Wren. You're ashore. Good. Welcome to Nightingale Station.",
+"t": "Wren. There's a machine in that lighthouse that steals voices. Go and stop it.",
 "s": "marlow",
 "k": "",
-"d": 4.48
+"d": 5.26
 },
-"m_intro2": {
-"t": "Lightning will show you to everyone. But count to two, and the thunder will hide every sound you make. Use it.",
+"m_take": {
+"t": "Hear him? Hold up your recorder, and take it.",
 "s": "marlow",
 "k": "",
-"d": 6.55
+"d": 3.36
 },
-"m_intro3": {
-"t": "Somewhere in that lighthouse is a machine called Choir. It can steal any voice it hears. I want it stopped.",
+"m_give": {
+"t": "Now give it back. That gate only opens for voices it knows.",
 "s": "marlow",
 "k": "",
-"d": 7.25
+"d": 4.26
 },
-"m_parrot": {
-"t": "You're a thief of sound, Wren. So steal some. Hold your recorder on anyone who talks, then play their own voice back at them.",
+"m_gate": {
+"t": "There. As far as that gate is concerned, you're him.",
 "s": "marlow",
 "k": "",
-"d": 7.62
+"d": 3.94
+},
+"m_flash": {
+"t": "Lightning. One. Two.",
+"s": "marlow",
+"k": "",
+"d": 2.52
+},
+"m_boom": {
+"t": "Now. Move.",
+"s": "marlow",
+"k": "",
+"d": 1.63
+},
+"m_rats": {
+"t": "Big, polite rats. Oh, I like that one. I'm keeping that.",
+"s": "marlow",
+"k": "",
+"d": 4.27
+},
+"m_barrier": {
+"t": "Sergeant Voss. That door only knows his voice. Get him on tape.",
+"s": "marlow",
+"k": "",
+"d": 4.88
+},
+"m_self": {
+"t": "He believes himself. People do.",
+"s": "marlow",
+"k": "",
+"d": 2.84
+},
+"m_wait": {
+"t": "Wait for the thunder, Wren. Then turn it.",
+"s": "marlow",
+"k": "",
+"d": 2.99
+},
+"m_detour": {
+"t": "Not the front door, then. I do love a detour.",
+"s": "marlow",
+"k": "",
+"d": 3.43
+},
+"m_bored": {
+"t": "It's getting bored. Now, Wren.",
+"s": "marlow",
+"k": "",
+"d": 2.18
+},
+"m_ran": {
+"t": "Well. You ran.",
+"s": "marlow",
+"k": "",
+"d": 1.8
+},
+"m_order": {
+"t": "An order is an order. Even out of your pocket.",
+"s": "marlow",
+"k": "",
+"d": 3.16
+},
+"m_send": {
+"t": "Got him. Now make him leave. He likes the sound of money.",
+"s": "marlow",
+"k": "",
+"d": 4.06
+},
+"m_cold": {
+"t": "You didn't run. You always used to run.",
+"s": "marlow",
+"k": "",
+"d": 2.76
 },
 "m_yard": {
-"t": "The container yard. Over the top, through the middle, or along the storm drain on your left. I have no opinion. Well. I have several.",
+"t": "The front door wants Sergeant Voss. Borrow him.",
 "s": "marlow",
 "k": "",
-"d": 9.18
+"d": 3.32
 },
 "m_vend": {
-"t": "You brought the vending machine. Of course you did. Stay still, and nobody will look twice. They might, however, be thirsty.",
+"t": "You brought the vending machine. Of course you did. Stay still. They may be thirsty.",
 "s": "marlow",
 "k": "",
-"d": 7.79
-},
-"m_door": {
-"t": "That door only opens for the sergeant's voice. So borrow it. Or find another way in. The roof, the drain, or the fuse box on the east wall.",
-"s": "marlow",
-"k": "",
-"d": 9.93
+"d": 5.81
 },
 "m_dog": {
-"t": "Careful. That is Biscuit. He only obeys the handler's whistle. And you, conveniently, have a tape recorder.",
+"t": "That is Biscuit. He only obeys the handler's whistle. And you, conveniently, have a tape recorder.",
 "s": "marlow",
 "k": "",
-"d": 7.69
+"d": 6.44
 },
 "m_inside": {
-"t": "You're in. The server hall is north. Watch the camera. And let the man in the bunk sleep, he has had a terrible week.",
+"t": "You're in. Watch the cam. Camera. Sorry. That's the weather.",
 "s": "marlow",
 "k": "",
-"d": 7.43
+"d": 5.39
 },
 "m_prints": {
 "t": "You're dripping, Wren. Wet boots leave prints, and they can follow them. There's a mat by the door. Use it.",
@@ -78,16 +144,10 @@
 "d": 2.59
 },
 "m_listener1": {
-"t": "Stop. Don't speak. That's the Listener. No eyes. He hears everything.",
+"t": "Stop. That's the Listener. No eyes. Don't speak. I won't either.",
 "s": "marlow",
 "k": "",
-"d": 5.72
-},
-"m_listener2": {
-"t": "Walk, never run. The water is loud. The generator is louder. Stand near it, and you are a ghost.",
-"s": "marlow",
-"k": "",
-"d": 6.8
+"d": 5.16
 },
 "m_listener3": {
 "t": "He hums to himself, you know. I wonder what he would do, if someone hummed it back.",
@@ -125,17 +185,83 @@
 "k": "",
 "d": 3.32
 },
-"e1": {
-"t": "Hello, Wren. Put the recorder down a moment.",
+"lie": {
+"t": "Run, Wren. Now.",
+"s": "marlow",
+"k": "",
+"d": 1.97
+},
+"pa1": {
+"t": "Who is cutting my strings?",
 "s": "choir",
 "k": "",
-"d": 4.09
+"d": 2.49
+},
+"pa2": {
+"t": "Marlow. Do something.",
+"s": "choir",
+"k": "",
+"d": 2.72
+},
+"r_hale": {
+"t": "You listened to Doctor Hale. Then you know. The door was opened from the inside.",
+"s": "choir",
+"k": "",
+"d": 6.36
+},
+"t1": {
+"t": "Do you ever dream about the lighthouse?",
+"s": "g1",
+"k": "chat",
+"d": 1.83
+},
+"t2": {
+"t": "Every night. It reads me the shipping forecast.",
+"s": "g2",
+"k": "chat",
+"d": 2.48
+},
+"t3": {
+"t": "Posh voice? Very polite?",
+"s": "g1",
+"k": "chat",
+"d": 1.74
+},
+"t4": {
+"t": "Like a disappointed uncle.",
+"s": "g2",
+"k": "chat",
+"d": 1.35
+},
+"t5": {
+"t": "Huh. We should report that.",
+"s": "g1",
+"k": "chat",
+"d": 1.99
+},
+"t6": {
+"t": "To who? The commander is just a voice.",
+"s": "g2",
+"k": "chat",
+"d": 2.46
+},
+"e1": {
+"t": "Hello, Wren. Come in out of the rain.",
+"s": "choir",
+"k": "",
+"d": 3.76
+},
+"e2m": {
+"t": "There is no Marlow.",
+"s": "marlow",
+"k": "",
+"d": 1.59
 },
 "e2": {
-"t": "There is no Marlow. There never was. I borrowed him from a man who used to read the shipping forecast.",
+"t": "There never was. I borrowed him from a man who used to read the shipping forecast.",
 "s": "choir",
 "k": "",
-"d": 7.75
+"d": 6.33
 },
 "e3": {
 "t": "Eleven masks. One empty place. Haven't you ever wondered where your face came from?",
@@ -149,11 +275,71 @@
 "k": "",
 "d": 8.18
 },
-"e5": {
-"t": "So. Pull the cable, and I will be quiet. Or open the line, and I will sing to the whole world. It's your voice too. You choose.",
+"e5a": {
+"t": "Pull it, and I stop.",
 "s": "choir",
 "k": "",
-"d": 10.48
+"d": 2.29
+},
+"e5b": {
+"t": "Give me your voice, and every radio on the coast hears us.",
+"s": "choir",
+"k": "",
+"d": 4.57
+},
+"r_none": {
+"t": "You hurt nobody tonight. I hoped I had made you that way.",
+"s": "choir",
+"k": "",
+"d": 5.12
+},
+"r_many": {
+"t": "They had names, you know. One of them was Trevor.",
+"s": "choir",
+"k": "",
+"d": 4.04
+},
+"r_vend": {
+"t": "And you were a vending machine. I have eleven voices, and no explanation.",
+"s": "choir",
+"k": "",
+"d": 6.34
+},
+"r_dog": {
+"t": "You made friends with the dog. None of my others ever thought of that.",
+"s": "choir",
+"k": "",
+"d": 5.44
+},
+"c1": {
+"t": "Oh. That was my alto.",
+"s": "choir",
+"k": "",
+"d": 3.12
+},
+"c2": {
+"t": "Wren? It's Marlow. Please. Let's take that again.",
+"s": "marlow",
+"k": "",
+"d": 4.44
+},
+"f1": {
+"t": "Yes. Give them back to me. All of them.",
+"s": "choir",
+"k": "",
+"d": 4.34
+},
+"f2": {
+"t": "One place left. You have not said a word all night. Say something, Wren.",
+"s": "choir",
+"k": "",
+"d": 6.27
+},
+"wren": {
+"t": "Hello? This is Wren. I'm here.",
+"s": "wren",
+"k": "",
+"d": 2.74
 },
 "e_sil1": {
 "t": "Oh. That's all right. It was a lovely storm, wasn't it. It was a lovely",
@@ -246,16 +432,16 @@
 "d": 1.34
 },
 "g1_nothing": {
-"t": "Must have been the wind.",
+"t": "Just rats. Big, polite rats.",
 "s": "g1",
 "k": "",
-"d": 1.23
+"d": 2.39
 },
 "g2_nothing": {
-"t": "Just rats. Big, polite rats.",
+"t": "Must have been the wind.",
 "s": "g2",
 "k": "",
-"d": 2.17
+"d": 1.03
 },
 "g3_nothing": {
 "t": "Nothing. I need more sleep.",
@@ -532,6 +718,126 @@
 "s": "g4",
 "k": "",
 "d": 1.49
+},
+"g1_oi": {
+"t": "Oi. Back behind the line.",
+"s": "g1",
+"k": "",
+"d": 2.09
+},
+"g2_oi": {
+"t": "Hey. Staff only. Shoo.",
+"s": "g2",
+"k": "",
+"d": 2.28
+},
+"g3_oi": {
+"t": "No visitors. Go on, off you go.",
+"s": "g3",
+"k": "",
+"d": 2.3
+},
+"g4_oi": {
+"t": "You're not on my list. Out.",
+"s": "g4",
+"k": "",
+"d": 1.61
+},
+"g1_yessir": {
+"t": "Yes, Sergeant!",
+"s": "g1",
+"k": "",
+"d": 1.12
+},
+"g2_yessir": {
+"t": "Coming, Sergeant!",
+"s": "g2",
+"k": "",
+"d": 0.97
+},
+"g3_yessir": {
+"t": "On my way, Sergeant!",
+"s": "g3",
+"k": "",
+"d": 1.33
+},
+"g4_yessir": {
+"t": "Right away, Sergeant!",
+"s": "g4",
+"k": "",
+"d": 1.13
+},
+"g1_nosarge": {
+"t": "Sergeant? He was right here.",
+"s": "g1",
+"k": "",
+"d": 1.88
+},
+"g2_nosarge": {
+"t": "Sergeant? Hello?",
+"s": "g2",
+"k": "",
+"d": 1.6
+},
+"g3_nosarge": {
+"t": "Reporting, Sergeant. Sergeant?",
+"s": "g3",
+"k": "",
+"d": 2.2
+},
+"g4_nosarge": {
+"t": "Sarge? Where did he go?",
+"s": "g4",
+"k": "",
+"d": 1.71
+},
+"g1_hatethat": {
+"t": "I hate it when he does that.",
+"s": "g1",
+"k": "",
+"d": 1.34
+},
+"g2_hatethat": {
+"t": "Every time. Every single time.",
+"s": "g2",
+"k": "",
+"d": 1.84
+},
+"g3_hatethat": {
+"t": "Nobody tell him we were late.",
+"s": "g3",
+"k": "",
+"d": 1.6
+},
+"g4_hatethat": {
+"t": "He does this to test us.",
+"s": "g4",
+"k": "",
+"d": 1.25
+},
+"g1_nothere": {
+"t": "Not in there. Not with that thing.",
+"s": "g1",
+"k": "",
+"d": 2.3
+},
+"g2_nothere": {
+"t": "No. No, I'm not going out there.",
+"s": "g2",
+"k": "",
+"d": 2.46
+},
+"g3_nothere": {
+"t": "I am not going in there after them.",
+"s": "g3",
+"k": "",
+"d": 1.6
+},
+"g4_nothere": {
+"t": "Let the big one have them.",
+"s": "g4",
+"k": "",
+"d": 1.17
 },
 "g1_dark": {
 "t": "Someone broke the light!",

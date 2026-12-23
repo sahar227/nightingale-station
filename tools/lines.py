@@ -1,34 +1,70 @@
 # id: (speaker key, text, fx, kind)   kind = what the Parrot records it as
-S={'marlow':(56,.98,1.0),'g1':(40,1.0,.95),'g2':(110,1.0,1.0),'g3':(222,1.0,.93),'g4':(300,1.0,1.03),'serg':(500,1.08,.86),'hq':(12,.98,1.0),'pa':(130,1.05,1.0),'choir':(56,1.1,.9),'doc':(80,1.03,1.0),'dogtech':(400,1.0,1.05)}
+WR=33
+S={'marlow':(56,.98,1.0),'g1':(40,1.0,.95),'g2':(110,1.0,1.0),'g3':(222,1.0,.93),'g4':(300,1.0,1.03),'serg':(500,1.08,.86),'hq':(12,.98,1.0),'pa':(130,1.05,1.0),'choir':(56,1.1,.9),'doc':(80,1.03,1.0),'wren':(WR,1.05,1.0),'dogtech':(400,1.0,1.05)}
 L={}
 def a(i,s,t,fx='',k=''): L[i]=dict(s=s,t=t,fx=fx,k=k)
 M='marlow'
-a('m_intro1',M,"Wren. You're ashore. Good. Welcome to Nightingale Station.",'radio')
-a('m_intro2',M,"Lightning will show you to everyone. But count to two, and the thunder will hide every sound you make. Use it.",'radio')
-a('m_intro3',M,"Somewhere in that lighthouse is a machine called Choir. It can steal any voice it hears. I want it stopped.",'radio')
-a('m_parrot',M,"You're a thief of sound, Wren. So steal some. Hold your recorder on anyone who talks, then play their own voice back at them.",'radio')
-a('m_yard',M,"The container yard. Over the top, through the middle, or along the storm drain on your left. I have no opinion. Well. I have several.",'radio')
-a('m_vend',M,"You brought the vending machine. Of course you did. Stay still, and nobody will look twice. They might, however, be thirsty.",'radio')
-a('m_door',M,"That door only opens for the sergeant's voice. So borrow it. Or find another way in. The roof, the drain, or the fuse box on the east wall.",'radio')
-a('m_dog',M,"Careful. That is Biscuit. He only obeys the handler's whistle. And you, conveniently, have a tape recorder.",'radio')
-a('m_inside',M,"You're in. The server hall is north. Watch the camera. And let the man in the bunk sleep, he has had a terrible week.",'radio')
+a('m_intro1',M,"Wren. There's a machine in that lighthouse that steals voices. Go and stop it.",'radio')
+a('m_take',M,"Hear him? Hold up your recorder, and take it.",'radio')
+a('m_give',M,"Now give it back. That gate only opens for voices it knows.",'radio')
+a('m_gate',M,"There. As far as that gate is concerned, you're him.",'radio')
+a('m_flash',M,"Lightning. One. Two.",'radio')
+a('m_boom',M,"Now. Move.",'radio')
+a('m_rats',M,"Big, polite rats. Oh, I like that one. I'm keeping that.",'radio')
+a('m_barrier',M,"Sergeant Voss. That door only knows his voice. Get him on tape.",'radio')
+
+
+a('m_self',M,"He believes himself. People do.",'radio')
+a('m_wait',M,"Wait for the thunder, Wren. Then turn it.",'radio')
+a('m_detour',M,"Not the front door, then. I do love a detour.",'radio')
+a('m_bored',M,"It's getting bored. Now, Wren.",'radio')
+a('m_ran',M,"Well. You ran.",'radio')
+a('m_order',M,"An order is an order. Even out of your pocket.",'radio')
+a('m_send',M,"Got him. Now make him leave. He likes the sound of money.",'radio')
+a('m_cold',M,"You didn't run. You always used to run.",'radio')
+a('m_yard',M,"The front door wants Sergeant Voss. Borrow him.",'radio')
+a('m_vend',M,"You brought the vending machine. Of course you did. Stay still. They may be thirsty.",'radio')
+
+a('m_dog',M,"That is Biscuit. He only obeys the handler's whistle. And you, conveniently, have a tape recorder.",'radio')
+a('m_inside',M,"You're in. Watch the cam. Camera. Sorry. That's the weather.",'glitch')
 a('m_prints',M,"You're dripping, Wren. Wet boots leave prints, and they can follow them. There's a mat by the door. Use it.",'radio')
 a('m_crawl',M,"See that gap, down low? You'd fit on your hands and knees. They won't.",'radio')
 a('m_radio',M,"They're calling the man you dropped. Play them his all clear, quickly, or they'll send someone to look.",'radio')
 a('m_radio_ok',M,"Lovely. He never sounded better.",'radio')
-a('m_listener1',M,"Stop. Don't speak. That's the Listener. No eyes. He hears everything.",'radio')
-a('m_listener2',M,"Walk, never run. The water is loud. The generator is louder. Stand near it, and you are a ghost.",'radio')
+a('m_listener1',M,"Stop. That's the Listener. No eyes. Don't speak. I won't either.",'radio')
+
 a('m_listener3',M,"He hums to himself, you know. I wonder what he would do, if someone hummed it back.",'radio')
 a('m_tower',M,"This is it. Go in, Wren. Come and see.",'radio')
 a('m_alert',M,"They've seen you. Break the line of sight and disappear.",'radio')
 a('m_calm',M,"They've lost you. Breathe.",'radio')
 a('m_dead',M,"Wren? Wren! No. No, let's take that again. Rewinding.",'radio')
 a('m_ghost',M,"Not a soul knows you were here. Beautiful work.",'radio')
-a('e1','choir',"Hello, Wren. Put the recorder down a moment.",'choir')
-a('e2','choir',"There is no Marlow. There never was. I borrowed him from a man who used to read the shipping forecast.",'choir')
+a('lie',M,"Run, Wren. Now.",'radio')
+a('pa1','choir',"Who is cutting my strings?",'pa')
+a('pa2','choir',"Marlow. Do something.",'pa')
+a('r_hale','choir',"You listened to Doctor Hale. Then you know. The door was opened from the inside.",'choir')
+a('t1','g1',"Do you ever dream about the lighthouse?",'mask','chat')
+a('t2','g2',"Every night. It reads me the shipping forecast.",'mask','chat')
+a('t3','g1',"Posh voice? Very polite?",'mask','chat')
+a('t4','g2',"Like a disappointed uncle.",'mask','chat')
+a('t5','g1',"Huh. We should report that.",'mask','chat')
+a('t6','g2',"To who? The commander is just a voice.",'mask','chat')
+a('e1','choir',"Hello, Wren. Come in out of the rain.",'choir')
+a('e2m',M,"There is no Marlow.",'radio')
+a('e2','choir',"There never was. I borrowed him from a man who used to read the shipping forecast.",'choir')
 a('e3','choir',"Eleven masks. One empty place. Haven't you ever wondered where your face came from?",'choir')
 a('e4','choir',"You are my twelfth voice. You walked out in the last storm. I only wanted you to come home, or to let me go.",'choir')
-a('e5','choir',"So. Pull the cable, and I will be quiet. Or open the line, and I will sing to the whole world. It's your voice too. You choose.",'choir')
+a('e5a','choir',"Pull it, and I stop.",'choir')
+a('e5b','choir',"Give me your voice, and every radio on the coast hears us.",'choir')
+a('r_none','choir',"You hurt nobody tonight. I hoped I had made you that way.",'choir')
+a('r_many','choir',"They had names, you know. One of them was Trevor.",'choir')
+a('r_vend','choir',"And you were a vending machine. I have eleven voices, and no explanation.",'choir')
+a('r_dog','choir',"You made friends with the dog. None of my others ever thought of that.",'choir')
+a('c1','choir',"Oh. That was my alto.",'choir')
+a('c2',M,"Wren? It's Marlow. Please. Let's take that again.",'radio')
+a('f1','choir',"Yes. Give them back to me. All of them.",'choir')
+a('f2','choir',"One place left. You have not said a word all night. Say something, Wren.",'choir')
+a('wren','wren',"Hello? This is Wren. I'm here.",'')
 a('e_sil1','choir',"Oh. That's all right. It was a lovely storm, wasn't it. It was a lovely",'choir_die')
 a('e_free1','choir',"Listen to them. Every radio on the coast. They're all singing, Wren. Come on. Your part's next.",'choir')
 a('e_free2','pa',"Attention all posts. Stand down. Go home. Kiss your families. This is, ah, definitely the commander speaking.",'pa')
@@ -36,7 +72,7 @@ a('e_free2','pa',"Attention all posts. Stand down. Go home. Kiss your families. 
 P={'clear':["All clear here. Nothing but rain.","All clear. Quiet as the grave.","Post is all clear. Over.","All clear, all clear. Can I come inside yet?"],
 'come':["Hey, come over here a second.","Over here. Take a look at this.","Get over here, would you?","Come here, you have got to see this."],
 'huh':["What was that?","Hello? Who's there?","Did you hear something?","Hm. Something moved."],
-'nothing':["Must have been the wind.","Just rats. Big, polite rats.","Nothing. I need more sleep.","I'm hearing things again."],
+'nothing':["Just rats. Big, polite rats.","Must have been the wind.","Nothing. I need more sleep.","I'm hearing things again."],
 'alert':["Intruder! Over there!","Contact! Contact!","There! In the mask!","Stop right there!"],
 'lost':["Where did they go?","Lost them. Spread out!","They can't have gone far.","Check every corner."],
 'body':["Man down! Somebody's in here!","Wake up! Hey, wake up!","Oh no. Oh no no no. Man down!","Someone got to him!"],
@@ -48,6 +84,11 @@ P={'clear':["All clear here. Nothing but rain.","All clear. Quiet as the grave."
 'held':["Whoa, whoa. Okay. Hands up. See? Hands.","Don't shoot. I have a cat.","All right. All right! Easy.","Is this a robbery? Oh. It's you."],
 'give':["Take it. Take all of it. Post is all clear, I'll tell them. All clear.","Here. Everything I've got. I'll say it's all clear. All clear, see?","It's yours. I saw nothing. All clear here. All clear.","Fine. Take the lot. I'll radio in all clear. All clear, okay?"],
 'prints':["Wet footprints. Those aren't mine.","Who's been dripping on the floor?","Boot prints. Fresh ones.","Somebody came in out of the rain."],
+'oi':["Oi. Back behind the line.","Hey. Staff only. Shoo.","No visitors. Go on, off you go.","You're not on my list. Out."],
+'yessir':["Yes, Sergeant!","Coming, Sergeant!","On my way, Sergeant!","Right away, Sergeant!"],
+'nosarge':["Sergeant? He was right here.","Sergeant? Hello?","Reporting, Sergeant. Sergeant?","Sarge? Where did he go?"],
+'hatethat':["I hate it when he does that.","Every time. Every single time.","Nobody tell him we were late.","He does this to test us."],
+'nothere':["Not in there. Not with that thing.","No. No, I'm not going out there.","I am not going in there after them.","Let the big one have them."],
 'dark':["Someone broke the light!","That bulb just popped.","Why is it dark?","Another bulb gone."]}
 for k,v in P.items():
     for i,t in enumerate(v): a(f'g{i+1}_{k}',f'g{i+1}',t,'mask',{'clear':'clear','come':'come','chat':'chat','give':'clear'}.get(k,''))

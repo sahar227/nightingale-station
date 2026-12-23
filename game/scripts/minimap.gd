@@ -34,12 +34,16 @@ func _route():
 	if G.checkpoint == 3 and a.z > -22:
 		for v in NavigationServer3D.map_get_path(P.get_world_3d().navigation_map, a, Vector3(-4, 0, -24.5), true): pts.append(Vector2(v.x, v.z))
 		return
-	if G.checkpoint == 3:
+	if G.checkpoint == 3 and (G.feeds.size() == 3 or not G.level.real_play()) and _near(a) < 7.0:
 		var p := Vector2(a.x, a.z); var bi := 0; for i in BOARDS.size(): if BOARDS[i].distance_to(p) < BOARDS[bi].distance_to(p): bi = i
 		pts.append(p); for i in range(mini(bi + (1 if bi % 2 == 0 else 0), BOARDS.size() - 1), BOARDS.size()): pts.append(BOARDS[i])
 		return
 	for v in NavigationServer3D.map_get_path(P.get_world_3d().navigation_map, a, g, true): pts.append(Vector2(v.x, v.z))
 	pts.append(Vector2(g.x, g.z))
+func _near(a: Vector3) -> float:
+	var b := 99.0
+	for q in BOARDS: b = minf(b, q.distance_to(Vector2(a.x, a.z)))
+	return b
 ## the next bend of the route, so indoors the marker points at the right door
 func next_corner() -> Vector3:
 	var me := Vector2(P.global_position.x, P.global_position.z)

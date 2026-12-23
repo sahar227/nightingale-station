@@ -43,7 +43,7 @@ func run(group: String):
 	await call("g_" + group); print("SIM %s: %d passed, %d failed" % [group, ok_n, bad])
 
 func g_nav():
-	start(); G.started = false
+	start(); G.started = false; for g in G.guards: if g.wait_t > 999: g.wait_t = .1
 	for i in G.guards.size():
 		var g = G.guards[i]
 		for k in g.route.size(): check("guard %d leg %d" % [i, k], reach(g.route[k].p, g.route[(k + 1) % g.route.size()].p), "" )
@@ -100,7 +100,7 @@ func g_tools2():
 	h.state = "patrol"; h.aware = 0; G.phase = "calm"; await tp(Vector3(20, .1, 45)); h.global_position = Vector3(26, .1, 33); G.dog.fetch(); check("Biscuit distracts guard", await until(func(): return h.dazed > 0, 12), [G.dog.state, h.state])
 func g_tools3():
 	start(); solo([3, 6]); var h = G.guards[0]; var sl = G.guards[1]; h.global_position = Vector3(26, .1, 33); await wait(.5)
-	h.state = "patrol"; h.dart(h.global_position + Vector3.UP * 1.0); check("body dart is delayed", h.state != "down"); check("dart drops guard", await until(func(): return h.state == "down", 5))
+	h.state = "patrol"; h.dart(h.global_position + Vector3.UP * 1.0); check("body dart is delayed", h.state != "down"); check("body dart only stuns", not await until(func(): return h.state == "down", 4)); h.dart(h.global_position + Vector3.UP); await wait(.3); h.dart(h.global_position + Vector3.UP); check("second dart drops him", await until(func(): return h.state == "down", 2))
 	await wait(2); await tp(h.global_position + Vector3(.9, .05, 0)); P._find_target(); check("drag prompt", P.prompt.contains("Drag"), P.prompt); P.interact(); await walk(Vector3(26, .1, 35), .6); var lk = G.level.lockers.filter(func(l): return l.pos.distance_to(P.global_position) < 1.7); P._find_target(); check("stash prompt", P.prompt.contains("Hide body"), [P.prompt, lk.size(), P.global_position, h.global_position]); P.interact(); await until(func(): return not P.busy() and P.dragging == null, 4); check("stashed", h.stashed)
 	if P.dragging != null: P.dragging = null
 	# takedown
@@ -141,9 +141,156 @@ func g_boss():
 	L.state = "wander"; L.clip = ""; if P.crouch: P.toggle_crouch()
 	P.hp = 100; P.global_position = L.global_position + Vector3(.9, 0, 0); await until(func(): return L.state == "grab", 3); await until(func(): return L.state != "grab", 5); check("first grab is survivable", not P.dead and P.hp < 60 and G.grab_grace > 0, P.hp); await wait(.5); P.hp = 40; G.grab_grace = 0; P.global_position = L.global_position + Vector3(.9, 0, 0); check("grabs you", await until(func(): return L.state == "grab", 3), L.state); check("grab kills", await until(func(): return P.dead, 5)); G.set_meta("after_death", false)
 
+## the new spine: gate, feeds, tower
+func g_feeds():
+	start(false); G.level.real = true; var lv = G.level; await tp(Vector3(0, .1, 48)); check("gate shut", not lv.gate.open); P.bot_dir = Vector3(0, 0, -1); await wait(1.5); check("gate blocks", P.global_position.z > 46, P.global_position.z); P.bot_dir = Vector3.ZERO
+	G.add_tape("clear", "g1_clear"); P.play_tape(); check("gate opens to a voice", await until(func(): return lv.gate.open, 8)); await wait(2); await step_to(Vector3(0, 0, 43), .4); check("through the gate", P.global_position.z < 44, P.global_position)
+	G.checkpoint = 2; await tp(Vector3(-4, .1, -24)); await until(func(): return G.checkpoint == 3, 3); check("tower sealed", lv.tower.k < .1); check("feeds reachable", [0, 1, 2].all(func(i): return reach(Vector3(-4, .1, -24), lv.feed_n[i].it.pos + Vector3.DOWN + (Vector3(0, 0, .8) if i < 2 else Vector3(.8, 0, 0)))))
+	for i in 3:
+		var q: Vector3 = lv.feed_n[i].it.pos; await tp(Vector3(q.x, .1, q.z) + (Vector3(0, 0, .5) if i < 2 else Vector3(.5, 0, 0))); await until(func(): return P.lock <= 0, 3); await wait(.2); P._find_target(); check("feed prompt %d" % i, P.prompt.contains("feed"), [P.prompt, P.lock]); P.interact(); await until(func(): return G.feeds.size() == i + 1, 7)
+	check("all cut", G.feeds.size() == 3, G.feeds); await wait(3); check("tower open", lv.tower.k > .9, lv.tower.k); await tp(Vector3(0, .1, -55)); await step_to(Vector3(0, 0, -59), .4); check("inside tower", P.global_position.z < -58, P.global_position)
+## the whole Easy route the way a new player is led, nothing skipped (guards kept blind, the Listener kept gentle)
+func g_whole():
+	start(); G.level.real = true; var lv = G.level; var T0: float = G.stats.time; var say := func(n): print("    %5.1f s  %s" % [G.stats.time - T0, n])
+	var calm := Timer.new(); calm.wait_time = .5; calm.autostart = true; calm.ignore_time_scale = false; calm.timeout.connect(func(): G.grace = 5; G.grab_grace = 5); add_child(calm)
+	await walk(Vector3(-2, 0, 58.5)); say.call("ashore: " + M.obj(0)); P.bot_rec = true; check("steal the first voice", await until(func(): return "clear" in G.tapes, 30)); P.bot_rec = false; say.call("first voice")
+	await walk(Vector3(1.2, 0, 48)); G.tape_i = G.tapes.find("clear"); P.play_tape(); check("gate", await until(func(): return lv.gate.open, 8)); say.call("gate open"); await wait(2)
+	await step_to(Vector3(0, 0, 43)); await walk(Vector3(8.6, 0, 11.4)); say.call("at the barriers: " + M.obj(1)); P.bot_rec = true; check("steal the passphrase", await until(func(): return "pass" in G.tapes, 90)); P.bot_rec = false; say.call("passphrase")
+	check("door clears", await until(func(): return G.door_clear(), 60)); say.call("Voss gone"); await walk(Vector3(0, 0, 9.6)); G.tape_i = G.tapes.find("pass"); P.play_tape(); check("door", await until(func(): return not lv.voice_door.locked, 10)); await wait(1.5); await step_to(Vector3(0, 0, 5.5)); check("inside", await until(func(): return G.checkpoint == 2, 3)); check("way in recorded", G.stats.get("way", "") == "voice", G.stats.get("way", "")); say.call("inside")
+	await walk(Vector3(-4, 0, -20.5)); await step_to(Vector3(-4, 0, -24.4)); check("courtyard", await until(func(): return G.checkpoint == 3, 4), P.global_position); say.call("courtyard: " + M.obj(3))
+	for i in 3:
+		var q: Vector3 = lv.next_feed(P.global_position); var k: int = lv.FEEDS.find(q); await walk(q + (Vector3(0, 0, .95) if k < 2 else Vector3(.95, 0, 0)), .4); P._find_target(); if not P.prompt.contains("feed"): check("feed prompt", false, [P.prompt, P.global_position, q]); 
+		var was: int = G.feeds.size(); P.interact(); await until(func(): return G.feeds.size() > was, 7); say.call("feed %d of 3" % G.feeds.size())
+	check("lie plays", await until(func(): return G.said.has("lie"), 14)); check("holding still works", await until(func(): return G.stats.get("refused", false), 12), G.listener.state); check("tower opens", await until(func(): return lv.tower.k > .95, 6)); say.call("tower open"); await walk(Vector3(0, 0, -55.6)); say.call("at the tower"); await step_to(Vector3(0, 0, -59.6), .4); check("choir", await until(func(): return M.choir_t, 5), P.global_position); say.call("Choir")
+	check("room is yours", await until(func(): return M._feed.size() == 2, 90)); say.call("choice"); await step_to(Vector3(2.4, 0, -61.2), .3)
+	for i in 2: await until(func(): P._find_target(); return M._feed[1].on and P.prompt != "" and not P.busy(), 60); P.interact(); await wait(.3)
+	check("results", await until(func(): return G.hud.mode == "rank", 90), G.hud.mode); say.call("results: " + G.rank()); print("    said: ", G.said.keys())
+## the last lie: run and it has you, hold still or creep and it goes away. Three places to be standing, two answers.
+func g_lie():
+	start(); solo(["listener"]); G.level.real = true; var L = G.listener; await get_tree().process_frame
+	for c in [[0, "run"], [1, "run"], [2, "run"], [0, "creep"], [1, "still"], [2, "creep"]]:
+		G.feeds = [0, 1, 2].filter(func(k): return k != c[0]); G.said.erase("lie"); G.said.erase("m_cold"); L._post = 0.0; G.stats.erase("obeyed"); G.stats.erase("refused"); G.stats["grabs"] = 0; L._last_grab = -99; L.soft = 0; L._sure = 0; L.state = "wander"; L.global_position = Vector3(0, .1, -40); G.grab_grace = 0; P.hp = 100; P.lock = 0; G.checkpoint = 3; G.level.crank.k = 0.0; if P.crouch: P.toggle_crouch()
+		var q: Vector3 = G.level.feed_n[c[0]].it.pos; await tp(Vector3(q.x, .1, q.z) + (Vector3(0, 0, .5) if c[0] < 2 else Vector3(.5, 0, 0))); P.crouch = false; G.level.cut_feed(c[0])
+		await until(func(): return G.said.has("lie"), 20); var d0: float = L.global_position.distance_to(P.global_position); await until(func(): return not G.radio_busy(), 4); if c[1] == "creep": P.toggle_crouch()
+		P.bot_sprint = c[1] == "run"
+		if c[1] == "creep": await until(func(): return L.state != "sentry", 8)
+		if c[1] == "still": await wait(6)
+		else:
+			for k in path(P.global_position, Vector3(-.6, 0, -56.4)): if G.stats.get("grabs", 0) == 0: await step_to(Vector3(k.x, 0, k.z), .5, 14)
+		P.bot_sprint = false; var got: int = G.stats.get("grabs", 0); check("feed %d %s" % c, (got > 0) == (c[1] == "run"), [got, "listener stood %.1f m off" % d0, "end z %.0f" % P.global_position.z]); await wait(2.5)
+## time has one owner, the pad has the right names, keys can be moved
+func g_clock():
+	start(false); Engine.time_scale = 1.0; P.bot = false; await wait(.2); var g = M.guard(Vector3(6, .1, 40), 0, [], 2); await wait(.2)
+	var rt := func(s): await get_tree().create_timer(s, true, false, true).timeout
+	G.grace = 0; G._reflex_cd = 0; G.slow(true); G.reflex(g, .8); check("both slow", Engine.time_scale < .2); G.slow(false); check("wheel closed", absf(Engine.time_scale - .24) < .01, Engine.time_scale); await rt.call(.3); await until(func(): return G.reflex_t <= 0, 5); await rt.call(.1); check("time comes back after wheel and reflex", Engine.time_scale == 1.0, Engine.time_scale)
+	G._reflex_cd = 0; G.stop(.06); G.reflex(g, .6); await rt.call(.9); check("time comes back after hit-stop and reflex", Engine.time_scale == 1.0, Engine.time_scale)
+	G._reflex_cd = 0; var t0 := Time.get_ticks_msec(); G.reflex(g, 1.0); OS.delay_msec(400); await until(func(): return G.reflex_t <= 0, 5); var L := Time.get_ticks_msec() - t0; check("a hitch does not eat it", L > 1200, L); check("no filter left", AudioServer.get_bus_effect_count(AudioServer.get_bus_index("Music")) == 0 or not AudioServer.get_bus_effect(AudioServer.get_bus_index("Music"), AudioServer.get_bus_effect_count(AudioServer.get_bus_index("Music")) - 1) is AudioEffectLowPassFilter)
+	G._reflex_cd = 0; P.yaw = PI; key(KEY_W, true); await rt.call(.1); P._look_idle = 9; G.reflex(g, .8); await rt.call(.6); check("camera leaves a runner alone", absf(angle_difference(P.yaw, PI)) < .05, P.yaw); key(KEY_W, false); await rt.call(1)
+	Pad.using = true; check("pad names", [Pad.text("[E]  Take down"), Pad.text("[X] Crawl"), Pad.text("[C]"), Pad.text("[HOLD R] a [B] b [RMB]"), Pad.text("[~B]")] == ["[X]  Take down", "[HOLD B] Crawl", "[B]", "[HOLD RB] a [D-PAD DOWN] b [LT]", "[B]"], [Pad.text("[E]  Take down"), Pad.text("[HOLD R] a [B] b [RMB]")]); Pad.using = false
+	Pad.bind(KEY_C, KEY_E); check("keys swap", Pad.act(KEY_E) == KEY_C and Pad.act(KEY_C) == KEY_E and Pad.text("[E] x [C]") == "[C] x [E]", [Pad.keys, Pad.text("[E] x [C]")]); await tap(KEY_E); check("moved key works", P.crouch); Pad.keys = {}
+## the reveal is seen in the lighthouse, not on the pier, with the director running as it does for a player
+func g_reveal():
+	start(false); G.checkpoint = 4; await tp(Vector3(0, .1, -59.2)); await until(func(): return M.choir_t, 4); var bad_f := 0; var n := 0
+	while M.tcam.current and n < 6000: await get_tree().process_frame; n += 1; if M.tcam.global_position.distance_to(Vector3(0, 1.6, -64)) > 9: bad_f += 1
+	check("reveal camera in the room", n > 30 and bad_f <= 1, [n, bad_f]); await until(func(): return M._feed.size() == 2, 150); await wait(1.5); check("the choice stays on screen", G.hud.obj.contains("microphone"), G.hud.obj); P._find_target(); check("no answer within reach at the start", P.prompt == "", P.prompt)
+	M._end(0); var out := 0; for i in 60: await get_tree().process_frame; if M.tcam.global_position.distance_to(Vector3(0, 1.6, -64)) > 9: out += 1
+	check("ending camera", out <= 1, out)
+## its ears and the guards' rifles
+## every courtyard tip shows up where it is needed, and only there
+func g_tips():
+	start(); G.easy = true; solo(["listener"]); G.level.real = true; G.checkpoint = 3; G.grab_grace = 999; G.weather.t = 99; var H = G.hud
+	var at := func(p: Vector3, f: Array) -> Array:
+		G.feeds = f; G.tips = {}; H.tipq = []; await tp(p); 
+		M._tt = 0; for i in 8: await get_tree().process_frame
+		return H.tipq.map(func(q): return q.id)
+	G.listener.set_physics_process(false); var a: Array = await at.call(Vector3(12.6, .1, -33.4), []); check("generator tip", "feeds" in a, a); a = await at.call(Vector3(9, .1, -48), [0]); check("boat tip", "boat" in a, a); a = await at.call(Vector3(-16, .1, -38), [0, 1]); check("crank tip", "crank" in a, a); a = await at.call(Vector3(0, .1, -52), [0, 1, 2]); check("nothing once the tower is open", "crane" not in a and "lie" not in a, a); G.stats["obeyed"] = true; G.grab_grace = 5; a = await at.call(Vector3(-8, .1, -50), [0, 1, 2]); check("the lesson comes after the grab", "lie" in a, a); G.easy = false
+## Biscuit can be calmed by stopping, and outrun by nobody
+func g_calm():
+	start(); G.easy = true; solo(["dog"]); G.checkpoint = 1; G.grace = 0; var D = G.dog; D.handler = null; await tp(Vector3(20, .1, 30)); D.global_position = Vector3(14, .1, 38); G.noise(P.global_position, 12, "step", P); check("chases a runner", D.state == "chase", D.state); check("catches up and warns", await until(func(): return D.state == "warn", 8), D.state); P.bot_dir = Vector3.ZERO; await wait(1.6); check("standing still calms him", D.state == "heel" and D._calm > .9, [D.state, D._calm]); G.easy = false
+## his own voice settles the first guard; Voss's order empties a room
+func g_voices():
+	start(); G.easy = true; solo([0]); var g = G.guards[0]; G.checkpoint = 0; G.level.real = true; G.grace = 0; g.global_position = Vector3(1, .1, 49); await tp(Vector3(1, .1, 53)); G.add_tape("clear", "g1_clear"); P.play_tape(); check("he believes himself", g.soothed > 20, g.soothed); g.facing = 0; await wait(6); check("and does not look twice", g.aware == 0 and G.phase == "calm" and g.state == "patrol", [g.aware, g.state]); G.easy = false
+	G.checkpoint = 2; var a = M.guard(Vector3(-3, .1, -16), 0, [], 1, "inside"); var b = M.guard(Vector3(-1, .1, -17), 0, [], 2, "inside"); await wait(.3); await tp(Vector3(-13, .1, -7)); P.stance(true, false); P.hidden = {"stand": P.global_position, "body": null, "pos": P.global_position}; G.add_tape("come", "s_order1"); G.play_tape("come", P, P); await wait(.6); check("both men run to the order", a.state == "curious" and b.state == "curious" and a.urgent and b.urgent, [a.state, b.state]); await wait(4); check("they come", a.global_position.distance_to(P.global_position) < 5, a.global_position); P.hidden = null
+## walking on gets one warning, not a grab; and the boat guard has to be drawn off
+func g_boat():
+	start(); solo(["listener"]); G.easy = true; G.level.real = true; var L = G.listener; G.checkpoint = 3; G.weather.t = 99; G.feeds = [0, 1]; await tp(Vector3(-17, .1, -44)); L.global_position = Vector3(-6, .1, -46); G.said["lie"] = true; L.sentry(); await until(func(): return L.sentry_ready, 9); await wait(.5)
+	P.bot_dir = Vector3(.6, 0, .8); await wait(1.0); P.bot_dir = Vector3.ZERO; check("walking: a warning only", L.state == "sentry" and L._warn > .2, [L.state, L._warn]); check("then it leaves", await until(func(): return L.state == "wander", 8) and G.stats.get("grabs", 0) == 0, L.state)
+	G.feeds = [0]; L.soft = 0; L._post = 0; L.global_position = Vector3(11, .1, -50); await tp(Vector3(4, .1, -44)); P.stance(true, false); check("it takes its post", await until(func(): return L.global_position.distance_to(L.POST) < 1.2, 20), L.global_position); await wait(3); check("and stays", L.global_position.distance_to(L.POST) < 1.2, L.global_position)
+	G.noise(Vector3(6, 0, -47), 10, "coin", P); await wait(4); check("a coin draws it off", L.global_position.distance_to(L.POST) > 4, L.global_position); check("it comes back", await until(func(): return L.global_position.distance_to(L.POST) < 1.2, 30)); L._post = 37.5; check("it strolls off in the end", await until(func(): return L.global_position.distance_to(L.POST) > 5, 14), L.global_position); G.easy = false
+	G.easy = true; G.feeds = [0]; L._post = 0.0; L.state = "wander"; L.soft = 0; L.global_position = L.POST; G.grab_grace = 0; P.hp = 100; await tp(L.POST + Vector3(-1.6, .1, .6)); P.stance(false, false); L.grab(); await until(func(): return L.state != "grab", 5); await wait(4.2); check("a grab at the boat does not buy the cut", L.global_position.distance_to(L.POST) < 2.0, L.global_position); G.easy = false
+	G.stats["crank"] = .5; check("saved crank", is_equal_approx(load("res://scripts/level.gd").new().crank.k, .5))
+## The first two minutes on the air, at real speed: nobody talks over the passphrase, and "Now. Move." comes with its thunder
+func g_air():
+	start(); G.easy = true; G.level.real = true; P.bot = false; P.lock = 0; G._base = 1.0; Engine.time_scale = 1.0; G.add_tape("clear", "g1_clear"); G.level.gate_open(); G.radio("m_gate"); await tp(Vector3(1, .1, 40)); var log: Array = []; var over := 0; var last := ""; var thun := -1.0; var boom := -1.0; var t0: float = G.time; var phrase := false; var ord := false; var mv := randf_range(6.0, 26.0); log.append("arrive %.1f" % mv)
+	while G.time - t0 < 80 and not (ord and G.said.has("m_boom")):
+		await get_tree().process_frame
+		var now: float = G.time - t0; var on: bool = G._radio.playing; var pas: bool = G.speaking.any(func(q): return q.id in ["s_pass", "s_order1"] and q.node.global_position.distance_to(P.global_position) < 24)
+		if on and G._cur + str(int(G.said.size())) != last: last = G._cur + str(int(G.said.size())); log.append("%.1f %s" % [now, G._cur])
+		if G.weather.state == "thunder" and thun < 0: thun = now
+		if on and G._cur == "m_boom" and boom < 0: boom = now
+		if pas and not phrase: log.append("%.1f PASS barrier=%s" % [now, G.said.has("m_barrier")])
+		if pas: phrase = true; if on: over += 1
+		if G.speaking.any(func(q): return q.id == "s_pass") and pas and "pass" not in G.tapes: G.add_tape("pass", "s_pass")
+		if G.speaking.any(func(q): return q.id == "s_order1"): ord = true
+		P.global_position = Vector3(1, .1, 40) if now < mv else Vector3(6.5, .1, 19); P.hidden = {"stand": P.global_position, "body": null, "pos": P.global_position}
+	print("    ", log); check("the sergeant spoke", phrase); check("nobody talks over him", over == 0, over); check("Move comes with the thunder", boom > 0 and boom - thun < 2.0, [thun, boom]); check("Here he comes, before he speaks", G.said.has("m_barrier")); check("Voss shouts his order", ord); check("Got him, make him leave", G.said.has("m_send")); P.hidden = null; P.bot = true; G.easy = false
+## the tower door waits for the lie and its answer
+func g_door():
+	start(); solo(["listener"]); G.level.real = true; G.easy = true; G.checkpoint = 3; G.said.erase("lie"); var L = G.listener; G.feeds = [0, 1]; G.weather.t = 99; await tp(Vector3(-17, .1, -44)); P.stance(true, false); L.global_position = Vector3(4, .1, -46); G.stats["crank"] = .97; G.level.cut_feed(2); await until(func(): return G.feeds.size() == 3, 6); await wait(2.5); check("door holds", G.level.tower.k < .2, [G.level.tower.k, L.state, L.active, P.bot, G.level.real]); check("answered", await until(func(): return L.state == "wander" and G.stats.has("refused"), 25), [L.state]); check("then it opens", await until(func(): return G.level.tower.k > .9, 5), G.level.tower.k); G.easy = false
+## it must not catch its boots on the platforms: sent running over them from many sides, it always gets there
+func g_snag():
+	start(); solo(["listener"]); G.level.real = true; var L = G.listener; G.checkpoint = 3; G.feeds = [0, 1, 2]; G.said["lie"] = true; G.weather.t = 9999; await tp(Vector3(-2, .1, -54)); P.bot = false; P.lock = 9999; var bad_n: Array = []
+	for i in 40:
+		var from := Vector3(-14.5 + .35 * (i % 8), .15, -47.5 + 1.1 * (i / 8)); var on := NavigationServer3D.map_get_closest_point(P.get_world_3d().navigation_map, from); L.global_position = on + Vector3.UP * .1; L.velocity = Vector3.ZERO; L.state = "hunt"; L.st = 0; L.fast = true; L._sure = 9.0; G.grab_grace = 99; L.goto(P.global_position)
+		var last: Vector3 = L.global_position; var still := 0.0; var worst := 0.0
+		for k in 22:
+			await wait(.1); var mv: float = L.global_position.distance_to(last); last = L.global_position; still = still + .1 if mv < .06 else 0.0; worst = maxf(worst, still)
+			if L.global_position.distance_to(P.global_position) < 2.5: break
+		if worst > .7: bad_n.append([from.snapped(Vector3.ONE * .01), L.global_position.snapped(Vector3.ONE * .01), snappedf(worst, .1)])
+	check("never stuck", bad_n.is_empty(), [bad_n.size(), bad_n.slice(0, 5)])
+## run when he says run: caught, every time, from all over the courtyard
+func g_obey():
+	start(); G.easy = true; solo(["listener"]); G.level.real = true; var L = G.listener; G.weather.t = 9999; var n := 0; var ran := 0
+	for i in 10:
+		G.feeds = [0, 1, 2]; G.said["lie"] = true; G.said.erase("m_ran"); G.stats.erase("obeyed"); G.stats["grabs"] = 0; L._last_grab = -99; L._sure = 0; L.soft = 0; G.grab_grace = 0; P.hp = 100; P.lock = 0; G.checkpoint = 3; G.level._heldt = 0; P.crouch = false
+		await tp([Vector3(-17, .1, -44), Vector3(-15, .1, -40), Vector3(15, .1, -51.5), Vector3(-12, .1, -36), Vector3(8, .1, -42)][i % 5]); L.global_position = [Vector3(-6, .1, -48), Vector3(-15, .1, -52)][i / 5] if i % 5 != 2 else Vector3(6, .1, -50); L.sentry(); await until(func(): return L.sentry_ready, 10); await wait(.3); P.bot_sprint = true
+		for k in path(P.global_position, Vector3(-.6, 0, -56.4)): if G.stats.get("grabs", 0) == 0: await step_to(Vector3(k.x, 0, k.z), .5, 10)
+		P.bot_sprint = false; await until(func(): return G.stats.get("grabs", 0) > 0, 3); if G.stats.get("grabs", 0) > 0: n += 1
+		else: print("    escaped %d " % i, [L.state, L.global_position, L.velocity, P.global_position])
+		await until(func(): return L.state != "grab", 4); if G.said.has("m_ran") or G._radio_q.any(func(q): return q[0] == "m_ran"): ran += 1
+		await wait(1.5)
+	check("caught 10 of 10", n == 10, n); check("Well. You ran.", ran == 10, ran); G.easy = false
+## the sergeant's order must not push the passphrase out of the machine
+func g_tape():
+	start(); G.easy = true; solo([]); G.checkpoint = 1; G.add_tape("clear", "g1_clear"); G.add_tape("pass", "s_pass"); G.add_tape("come", "s_order1"); check("passphrase stays loaded", G.cur_tape() == "pass", G.cur_tape()); G.tape_i = G.tapes.find("come"); await tp(Vector3(0, .1, 20)); await wait(.3); await tp(G.level.voice_door.p * Vector3(1, 0, 1) + Vector3(0, .1, 2.5)); for i in 6: await get_tree().process_frame
+	check("the door gets the right tape", G.cur_tape() == "pass", G.cur_tape()); G.level.real = true; P.play_tape(); check("and opens", await until(func(): return not G.level.voice_door.locked, 10)); G.easy = false
+func g_sides():
+	start(); solo(["listener"]); G.level.real = true; var L = G.listener; G.checkpoint = 3; await tp(Vector3(-18, .1, -26)); G.grace = 0; var g = M.guard(Vector3(-4, .1, -23.4), PI, [], 1, "inside"); await wait(.5); L.global_position = Vector3(-4, .1, -31); L.state = "wander"; g._fire(9.0); check("a shot turns it on the shooter", L.state == "hunt" and L.prey == g, L.state); check("it takes him", await until(func(): return g.state == "down", 12), [L.state, L.global_position, g.state])
+	G.easy = true; var h = M.guard(Vector3(-4, .1, -16), 0, [], 1, "inside"); await wait(.3); h.state = "search"; h.goto(Vector3(-4, 0, -30), true); check("Easy guards stop at the door", h.tgt.z > -21, h.tgt); G.easy = false
+	G.feeds = [0]; L.state = "wander"; L.route.shuffle(); for i in 3: L._step()
+	check("it stands guard by the boat", L.tgt.distance_to(G.level.FEEDS[1]) < 3, L.tgt)
+## men without orders stay where they were put
+func g_posts():
+	start(); await tp(Vector3(-28, .1, 20)); G.grace = 0; var men: Array = [M.guard(Vector3(-4, .1, -16), 0, [], 1, "inside"), M.guard(Vector3(9, .1, -10), 0, [], 2, "inside")]; await wait(12.0); for m in men: check("stays at his post", m.global_position.distance_to(m.home) < 1.0, [m.global_position, m.home])
+func g_spots():
+	start(false); await tp(Vector3(-4, .1, -24)); var sp: PhysicsDirectSpaceState3D = P.get_world_3d().direct_space_state; var b := BoxShape3D.new(); b.size = Vector3(.9, 1.6, 1.3); var q := PhysicsShapeQueryParameters3D.new(); q.shape = b; q.exclude = [P.get_rid()]; q.collision_mask = 3
+	for x in range(2, 20):
+		var o := "x %3d: " % x
+		for z in range(-56, -40): q.transform = Transform3D(Basis(), Vector3(x, 1.0, z + .3)); o += "." if sp.intersect_shape(q, 1).is_empty() and reach(Vector3(-4, .1, -24), Vector3(x, 0, z + .9)) else "#"
+		print("    ", o)
+func g_gossip():
+	start(); G.checkpoint = 2; G.player.hidden = null; for i in range(G.guards.size() - 1, -1, -1): if G.guards[i].zone != "inside" or G.guards[i].state == "sleep": var g = G.guards[i]; G.guards.remove_at(i); g.queue_free()
+	await tp(Vector3(3.5, .1, -5.2)); P.toggle_crouch(); check("they talk", await until(func(): return G.speaking.any(func(s): return s.id == "t2"), 25), [G.guards.map(func(g): return g.state)]); check("they finish and part", await until(func(): return G.chatted and G.guards.all(func(g): return g.wait_t < 50), 60), G.guards.map(func(g): return g.global_position))
 func g_ending(w := 0):
 	start(false); G.checkpoint = 3; await tp(Vector3(0, .1, -58.4)); check("checkpoint 4", await until(func(): return G.checkpoint == 4, 3), G.checkpoint); P.bot_dir = Vector3(0, 0, -1); check("choir scene starts", await until(func(): return M.choir_t, 4)); P.bot_dir = Vector3.ZERO
-	var t: float = G.time; check("choice appears", await until(func(): return G.hud.mode == "choice", 120), [G.hud.mode, G.time - t]); M._end(w); check("results screen", await until(func(): return G.hud.mode == "rank", 120), G.hud.mode); print("    rank ", G.rank())
+	check("the room is yours", await until(func(): return M._feed.size() == 2, 150)); var C := Vector3(0, 0, -64)
+	if w == 0:
+		await step_to(C + Vector3(2.6, 0, 2.2)); await step_to(C + Vector3(2.8, 0, -1.0)); await step_to(C + Vector3(.3, 0, -3.4), .4)
+		for i in 3: check("cable %d" % i, await until(func(): P._find_target(); return P.prompt.contains(["Pull", "Keep", "Tear"][i]) and not P.busy(), 30), P.prompt); P.interact(); await wait(.2)
+	else:
+		G.add_tape("clear", "g1_clear"); G.add_tape("pass", "s_pass"); await step_to(C + Vector3(2.4, 0, 2.8), .4); M._feed[1].text = "Give the voices back"
+		for i in 2: check("mic %d" % i, await until(func(): P._find_target(); return P.prompt.contains(["voices", "Speak"][i]) and not P.busy(), 60), P.prompt); P.interact(); await wait(.2)
+	check("results screen", await until(func(): return G.hud.mode == "rank", 120), G.hud.mode); print("    rank ", G.rank())
 func g_ending1(): await g_ending(1)
 func key(k: int, down: bool): var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
 func tap(k: int): key(k, true); await wait(.15); key(k, false); await wait(.25)
@@ -157,7 +304,6 @@ func g_input():
 	key(KEY_SPACE, false); check("Space jumps", y > .3, y); await wait(.8); G.add_tape("chat", "g1_chat"); G.add_tape("come", "g1_come"); await tap(KEY_Q); check("Q cycles tapes", G.cur_tape() == "chat", G.cur_tape()); await tap(KEY_V)
 	await tap(KEY_ESCAPE); check("Esc pauses", get_tree().paused); await tap(KEY_ESCAPE); check("Esc resumes", not get_tree().paused); await tap(KEY_T); 
 	P.global_position = Vector3(-2.6, .1, 48.9); await wait(.3); check("locker prompt", P.prompt.contains("Hide"), P.prompt); await tap(KEY_E); check("E hides", P.hidden != null); await wait(3); check("still alive in locker", not P.dead and P.global_position.y > -.5, P.global_position); await tap(KEY_E); check("E steps out", P.hidden == null)
-	G.hud.choice("a", "b", "c", "d", func(i): set_meta("c", i)); await tap(KEY_D); await tap(KEY_E); check("choice keys", get_meta("c", -1) == 1)
 
 func _unused_far(): for g in G.guards: g.route = []; g.global_position = Vector3(26, .1, 40); g.goto(g.global_position)
 func g_crawl():
@@ -168,7 +314,7 @@ func g_crawl():
 	check("out the other side", await step_to(Vector3(4, 0, 19.6), .3, 8), P.global_position); P.toggle_crouch(); check("up again", not P.prone)
 	# intake -> barracks -> comms
 	await tp(Vector3(14, .1, 9.3)); if P.crouch: P.toggle_crouch()
-	P.facing = PI; await wait(.3); P._low_hint(Vector3(0, 0, -1)); P._find_target(); check("grille prompt", P.prompt.contains("grille"), P.prompt); P.interact(); await wait(1.4); P._low_hint(Vector3(0, 0, -1)); check("crawl hint shows", P.hint_low); P.toggle_prone(); await wait(.4)
+	P.facing = PI; await wait(.3); P._low_hint(Vector3(0, 0, -1)); P._find_target(); check("grille prompt", P.prompt.contains("grille"), P.prompt); P.interact(); await wait(2.0); P._low_hint(Vector3(0, 0, -1)); check("crawl hint shows", P.hint_low); P.toggle_prone(); await wait(.4)
 	check("through the intake", await step_to(Vector3(14, 0, 6.2), .3, 8), P.global_position); check("indoors", G.is_indoors(P.global_position)); check("stand in barracks", P.headroom(1.85)); await step_to(Vector3(14.9, 0, 3), .4, 9); await step_to(Vector3(16.2, 0, -2.6), .35, 9); check("barracks to comms", await step_to(Vector3(16.2, 0, -5.4), .3, 9), P.global_position)
 	# stores duct
 	await tp(Vector3(-15.6, .1, -3.5)); await step_to(Vector3(-17.2, 0, -3.5), .15, 6); check("into the duct", await step_to(Vector3(-17.2, 0, -10), .3, 14), P.global_position); check("roofed in", not P.headroom(1.1)); check("duct end", await step_to(Vector3(-17.0, 0, -18.4), .3, 14), P.global_position); check("stand at the end", P.headroom(1.85)); P.toggle_crouch()
@@ -197,12 +343,14 @@ func g_radioin():
 	start(); solo([1]); var g = G.guards[0]; g.route = []; g.drink_cd = 999; G.checkpoint = 2; g.global_position = Vector3(0, .1, 20); g.home = g.global_position; g.goto(g.home); await tp(Vector3(0, .1, 27)); P.hp = 9999; g.facing = 0.0; g.become_alert(true); check("not global yet", G.phase != "alert" and g.call_t > 0, [G.phase, g.call_t]); g.dart(g.global_position + Vector3.UP * 1.62); await wait(.2); check("dart cuts the call", g.state == "down" and G.phase != "alert", [g.state, G.phase]); await wait(3); check("alarm never spreads", G.phase == "calm", G.phase)
 	g.revive(); g.dazed = 0; g.state = "patrol"; await wait(.2); g.become_alert(true); check("uninterrupted call alerts all", await until(func(): return G.phase == "alert", 4), [G.phase, g.state, g.call_t])
 func g_prints():
-	start(); solo([4]); var g = G.guards[0]; g.route = []; G.checkpoint = 2; g.global_position = Vector3(14, .1, -18); g.goto(g.global_position); await tp(Vector3(-28, .1, 20)); P.bot_dir = Vector3(0, 0, -1); await wait(1.5); P.bot_dir = Vector3.ZERO; check("wet outside", P.wet > .9, P.wet); await tp(Vector3(-4, .1, -5.6)); await step_to(Vector3(-4, 0, -9.5), .3, 6); await step_to(Vector3(.0, 0, -9.5), .3, 6); check("prints on the floor", G.level.prints.size() > 5, G.level.prints.size()); var last: Vector3 = G.level.prints[-1].pos; var n: int = G.level.prints.size(); check("boots dry out", P.wet < .9, P.wet)
-	await tp(Vector3(12, .1, 3)); g.state = "patrol"; g.track_cd = 0; g.aware = 0; g.global_position = Vector3(-4, .1, -5.0); g.home = g.global_position; g.home_f = PI; g.facing = PI; g.goto(g.home); check("guard follows prints", await until(func(): return g.state == "curious", 6), [g.state, n]); check("to where they end", await until(func(): return g.global_position.distance_to(last) < 1.6, 10), [g.global_position, last, g.state, g.stage, g.tgt, g._stuck, g.dazed, g.clip, G.phase, g.velocity])
+	start(); G.easy = false; solo([4]); var g = G.guards[0]; g.route = []; G.checkpoint = 2; g.global_position = Vector3(14, .1, -18); g.goto(g.global_position); await tp(Vector3(-28, .1, 20)); P.bot_dir = Vector3(0, 0, -1); await wait(1.5); P.bot_dir = Vector3.ZERO; check("wet outside", P.wet > .9, P.wet); await tp(Vector3(-4, .1, -5.6)); await step_to(Vector3(-4, 0, -9.5), .3, 6); await step_to(Vector3(.0, 0, -9.5), .3, 6); check("prints on the floor", G.level.prints.size() > 5, G.level.prints.size()); var last: Vector3 = G.level.prints[-1].pos; var n: int = G.level.prints.size(); check("boots dry out", P.wet < .9, P.wet)
+	await tp(Vector3(12, .1, 3)); g.state = "patrol"; g.track_cd = 0; g.aware = 0; g.global_position = Vector3(-4, .1, -5.0); g.home = g.global_position; g.home_f = PI; g.facing = PI; g.wait_t = 0; g.look_dir = null; g.chat_t = 9999; g.goto(g.home); check("guard follows prints", await until(func(): return g.state == "curious", 6), [g.state, n]); var tr: Array = []; check("to where they end", await until(func():
+		var e := [g.state, g.stage, snappedf(g._stuck, .5), g.tgt.snapped(Vector3.ONE * .1), g.why]; if tr.is_empty() or tr[-1] != e: tr.append(e)
+		return g.global_position.distance_to(last) < 1.6, 10), [tr, g.global_position, last, g.state, g.stage, g.tgt, g._stuck, g.dazed, g.clip, G.phase, g.velocity])
 	P.wet = 1.0; await tp(Vector3(0, .1, 7.2)); await step_to(Vector3(0, 0, 5), .3, 5); check("mat dries boots", P.wet <= .01, P.wet)
 
 func g_easy():
-	start(); check("easy rules on", G.easy and G.guards.size() == 5, G.guards.size()); G.checkpoint = 1; await tp(Vector3(20, .1, 47))
+	start(); check("easy rules on", G.easy and G.guards.size() == 6, G.guards.size()); G.checkpoint = 1; await tp(Vector3(20, .1, 47))
 	check("goal: listening nook", G.goal_pos().x > 8, G.goal_pos()); var sg = G.guards.filter(func(g): return g.rank == "serg")[0]
 	await tp(Vector3(8.6, .1, 11.4)); P.stance(true, false); P.bot_rec = true; check("records the sergeant unseen from the nook", await until(func(): return "pass" in G.tapes, 100) and G.phase == "calm" and G.stats.alerts == 0, [G.tapes, G.phase]); P.bot_rec = false
 	check("told to wait, then to go", await until(func(): return G.goal_pos().x == 0, 60), G.goal_pos()); check("objective text", M.obj(1).contains("way is clear"), M.obj(1)); await walk(Vector3(0, .1, 9.8)); G.tape_i = G.tapes.find("pass"); P.play_tape(); check("door opens", await until(func(): return G.level.voice_door.k > .95, 9)); check("walks in", await walk(Vector3(0, .1, 5))); check("still calm", G.phase == "calm", G.phase)

@@ -4,23 +4,26 @@ var pass_n := 0; var fail_n := 0
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS; var a := Array(OS.get_cmdline_user_args()); var i := a.find("--dev"); var m: String = a[i + 1]; var r := a.slice(i + 2); if DisplayServer.get_name() != "headless": get_window().mode = Window.MODE_WINDOWED; get_window().size = Vector2i(1600, 900)
 	print("dev start ", Time.get_ticks_msec()); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	if m == "parse": for p in ["scripts", "dev"]: for f in DirAccess.get_files_at("res://" + p): if f.ends_with(".gd"): load("res://%s/%s" % [p, f])
 	if m == "shots": await shots(r)
 	if m == "stats": await stats()
 	if m == "film": await film(r[0], r[1], int(r[2]) if r.size() > 2 else 3)
 	if m == "sim":
-		var sm = load("res://dev/sim.gd").new(); add_child(sm); await sm.run("after" if G.has_meta("after_death") and G.get_meta("after_death") else r[0])
+		var sc = load("res://dev/sim.gd"); if not sc.can_instantiate(): print("  FAIL sim.gd does not parse"); get_tree().quit(1); return
+		var sm = sc.new(); add_child(sm); await sm.run("after" if G.has_meta("after_death") and G.get_meta("after_death") else r[0])
 	print("DEVDONE"); get_tree().quit()
 func snap(n: String):
 	for k in 3: await get_tree().process_frame
 	if OS.has_feature("web"): print("SNAP ", n); await wait(.7); return
-	get_viewport().get_texture().get_image().save_png("res://dev/s_%s.png" % n)
+	var o := OS.get_environment("OUT"); get_viewport().get_texture().get_image().save_png("res://dev/" + ("look/%s_%s.png" % [o, n] if o != "" else "s_%s.png" % n))
+func until_said(id: String): while not G.said.has(id): await get_tree().process_frame
 func wait(t: float): await get_tree().create_timer(t).timeout
 func shots(names: Array):
 	for a in OS.get_cmdline_user_args(): # profiling switches
 		if a == "offpose": for g in G.guards + [G.player, G.listener]: g.pose.active = false
 		if a == "offsim": get_parent().process_mode = Node.PROCESS_MODE_INHERIT; for g in G.guards + [G.player, G.listener]: g.model.hide()
 	var M = get_parent(); await wait(.5)
-	var L := {"title": null, "top": [Vector3(0, 78, 5), Vector3(0, 0, 4.9)], "pier": [Vector3(3, 2.2, 71), Vector3(-1, 1.5, 55)], "yard": [Vector3(1, 2.4, 45), Vector3(0, 2, 20)], "door": [Vector3(3.5, 2, 15), Vector3(1, 1.8, 8)], "lobby": [Vector3(3, 2.2, 6.5), Vector3(-3, 1, -3)], "server": [Vector3(-3.0, 2.4, -5.2), Vector3(-9, 1, -14)], "court": [Vector3(-4, 1.9, -23.6), Vector3(0, 3.0, -50)], "choir": [Vector3(2.4, 1.9, -59.5), Vector3(0, 1.7, -64)], "drain": [Vector3(-27.7, .1, 42), Vector3(-27.7, -.6, 20)], "roof": [Vector3(14, 7.5, 6), Vector3(-6, 5, -12)], "barracks": [Vector3(8, 2.3, -2.5), Vector3(16, .8, 4)]}
+	var L := {"title": null, "top": [Vector3(0, 78, 5), Vector3(0, 0, 4.9)], "quay": [Vector3(-14, 2.0, 55), Vector3(14, 6.5, 53)], "comms": [Vector3(8, 2.2, -6), Vector3(17, 1.5, -10)], "pier": [Vector3(3, 2.2, 71), Vector3(-1, 1.5, 55)], "yard": [Vector3(1, 2.4, 45), Vector3(0, 2, 20)], "door": [Vector3(3.5, 2, 15), Vector3(1, 1.8, 8)], "lobby": [Vector3(3, 2.2, 6.5), Vector3(-3, 1, -3)], "server": [Vector3(-3.0, 2.4, -5.2), Vector3(-9, 1, -14)], "court": [Vector3(-4, 1.9, -23.6), Vector3(0, 3.0, -50)], "choir": [Vector3(2.4, 1.9, -59.5), Vector3(0, 1.7, -64)], "drain": [Vector3(-27.7, .1, 42), Vector3(-27.7, -.6, 20)], "roof": [Vector3(14, 7.5, 6), Vector3(-6, 5, -12)], "barracks": [Vector3(8, 2.3, -2.5), Vector3(16, .8, 4)]}
 	for n in names:
 		if n.begins_with("off") or n in ["easy", "info"]: continue
 		if n == "title": M.tcam.current = true; M.hud.title(); M.hud.fade = 0; await wait(1.5); await snap(n); continue
@@ -96,8 +99,30 @@ func scene_shot(n: String):
 		"carry": _calm(); var g = G.guards[1]; g.route = []; g.global_position = Vector3(1, .1, 53.5); P.global_position = Vector3(5, .1, 51); g.taken(null); await wait(2.6); P.global_position = g.global_position + Vector3(.8, .1, 0); await wait(.2); P._find_target(); P.interact(); await wait(1.8); P.yaw = -2.4; P.bot_dir = Vector3(-.6, 0, .5); await wait(1.0)
 		"walk": _calm(); P.global_position = Vector3(0, .1, 40); P.yaw = 2.6; P.bot_dir = Vector3(0, 0, -1); await wait(1.4)
 		"run": _calm(); P.global_position = Vector3(0, .1, 42); P.yaw = 1.2; P.bot_sprint = true; P.bot_dir = Vector3(0, 0, -1); await wait(1.3)
-		"choir": P.global_position = Vector3(0, .1, -58.6); G.checkpoint = 4; M.choir_scene(); await wait(5)
-		"choice": M.hud.choice("PULL THE CABLE", "let it be quiet", "OPEN THE LINE", "let it sing", M._end); await wait(.3)
+		"choir": M.set_process(true); P.global_position = Vector3(0, .1, -58.6); G.checkpoint = 4; M.choir_scene(); await wait(5)
+		"gate": _calm(); P.bot = false; P.global_position = Vector3(.6, .1, 50.5); P.yaw = -.1; G.add_tape("clear", "g1_clear"); await wait(1.6)
+		"feed": _calm(); P.bot = false; G.checkpoint = 3; M.hud.objective("The tower is sealed. Cut its power feeds  0 / 3"); P.global_position = Vector3(13.2, .1, -36.9); P.yaw = -.35; P.stance(true, false); await wait(1.4)
+		"tower": _calm(); P.bot = false; G.checkpoint = 3; G.feeds = [0]; P.global_position = Vector3(1.5, .1, -48); P.yaw = .1; P.stance(true, false); await wait(1.2)
+		"gossip": P.bot = false; G.checkpoint = 2; P.global_position = Vector3(2.6, .1, -6.5); P.yaw = .3; P.stance(true, false); await wait(4.5)
+		"wheel":
+			_calm(); for k in ["clear", "pass", "come", "whistle", "snore"]: G.add_tape(k, "g1_clear")
+			P.wheel = true; P.wheel_i = 1; await wait(.3)
+		"reveal": M.set_process(true); P.global_position = Vector3(0, .1, -59.2); G.checkpoint = 4; M.choir_scene(); await until_said("e2m"); await wait(1.3)
+		"keys": M.hud.mode = "pause"; M.hud.page = "keys"; M.hud.sel = 6; await wait(.3)
+		"crank": _calm(); P.bot = false; G.checkpoint = 3; G.feeds = [0, 1]; M.hud.objective(M.obj(3)); P.global_position = Vector3(-17.6, .1, -42.6); P.yaw = 1.2; P.facing = -PI / 2; P.stance(true, false); await wait(.6); G.level.cut_feed(2); await wait(2.0)
+		"sentry": _calm(); P.bot = false; G.checkpoint = 3; G.feeds = [0, 1, 2]; M.hud.objective(M.obj(3)); P.global_position = Vector3(-15.5, .1, -43.5); P.yaw = -.95; P.stance(true, false); G.listener.global_position = Vector3(-5, .1, -44); G.listener.sentry(); await wait(4.0); G.radio("lie", false, true); await wait(.7)
+		"grab": _calm(); P.bot = false; G.checkpoint = 3; P.global_position = Vector3(2, .1, -31); G.listener.global_position = Vector3(3.2, .1, -31.6); G.grab_grace = 0; await wait(.2); G.listener.grab(); await wait(1.35)
+		"thrown": G.listener.st = 1.02; await wait(.42)
+		"landed": await wait(.75)
+		"pull", "mic":
+			M.set_process(true); P.global_position = Vector3(0, .1, -59.2); G.checkpoint = 4; if n == "mic": G.add_tape("clear", "g1_clear")
+			M.choir_scene(); for i in 7: await wait(.7); M.hud.skip = true
+			while M._feed.is_empty(): await wait(.3); M.hud.skip = true
+			await wait(.4); (M._pull if n == "pull" else M._mic).call(M._feed[0 if n == "pull" else 1]); await wait(1.5 if n == "pull" else 2.0)
+		"free": M.set_process(true); P.global_position = Vector3(0, .1, -58.6); G.checkpoint = 4; M.choir_scene(); await wait(2); M.hud.skip = true; await wait(.6); M.hud.skip = true; await wait(.8); M.hud.skip = true; await wait(3.0)
+		"settings", "controls", "records", "credits": M.hud.story = false; M.hud.mode = "pause"; M.hud.page = n.substr(2) if n.begins_with("p_") else n; await wait(.3)
+		"spot": _calm(); P.bot = false; P.global_position = Vector3(0, .1, 34); P.yaw = .5; var g = G.guards[1]; g.global_position = Vector3(1, .1, 25); G.guards = [g]; P._look_idle = 9; g.become_alert(true); await get_tree().create_timer(.75, true, false, true).timeout
+		"choice": M.hud.story = true; await wait(.3)
 		"end": M._end(1); await wait(14)
 		"rank": M.hud.results(); await wait(4.2)
 	if n in ["down", "choke", "held", "drag"]:

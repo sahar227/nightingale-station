@@ -15,3 +15,4 @@ game/dev/**/*.import
 game/dev/film/
 game/dev/log_*.txt
 *.log
+game/dev/pt/log_*.txt

@@ -125,7 +125,7 @@ func footprint(tex: Texture2D, p: Vector3, f: float, small: bool, a: float) -> M
 # ---------------------------------------------------------------- haze and light
 func _env():
 	var e: Environment = L.env; e.ssr_enabled = false; e.sdfgi_enabled = false; e.volumetric_fog_enabled = false; e.ssao_enabled = false
-	e.fog_enabled = true; e.fog_mode = Environment.FOG_MODE_EXPONENTIAL; e.fog_light_color = Color(.19, .25, .36); e.fog_light_energy = .34; e.fog_density = .017; e.fog_sky_affect = .30; e.fog_sun_scatter = 0.0
+	e.fog_enabled = true; e.fog_mode = Environment.FOG_MODE_EXPONENTIAL; e.fog_light_color = Color(.23, .315, .41); e.fog_light_energy = .34; e.fog_density = .0135; e.fog_sky_affect = .0; e.fog_sun_scatter = 0.0
 	for c in L.get_children(): if c is DirectionalLight3D and c.shadow_enabled: moon = c
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; moon.directional_shadow_max_distance = 45; moon.shadow_normal_bias = 2.4; moon.shadow_bias = .12; moon.directional_shadow_split_1 = .28
 func _lights():
@@ -153,7 +153,7 @@ func ambient(c: Vector3) -> float:
 	var e: Environment = L.env
 	if c.z < -57.5 and c.y < 5.2: e.ambient_light_color = Color(.55, .42, .30); e.fog_light_energy = .03; return .06
 	if L.indoors(c): e.ambient_light_color = Color(.42, .50, .52); e.fog_light_energy = .22; return .27
-	e.ambient_light_color = Color(.38, .50, .70); e.fog_light_energy = .42; return .36
+	e.ambient_light_color = Color(.44, .56, .70); e.fog_light_energy = .40; return .46
 func _process(dt):
 	_t -= dt; _res(dt)
 	if _t > 0 or not is_instance_valid(L): return

@@ -4,7 +4,7 @@ var state := "patrol"; var voice := 1; var zone := "yard"; var route: Array = []
 var agent: NavigationAgent3D; var home := Vector3.ZERO; var home_f := 0.0; var tgt := Vector3.ZERO; var run := false; var urgent := false
 var sees := 0.0; var aware := 0.0; var st := 0.0; var chat_t := 0.0; var drink_cd := 12.0; var dazed := 0.0; var stashed := false; var fire_t := 0.0; var aim_w := 0.0
 var visor: StandardMaterial3D; var rifle: Node3D; var torch: SpotLight3D; var rank := ""; var search_pts: Array = []; var vend = null; var wake_t := 0.0; var body = null; var look_dir = null
-var _n := 0; var _los := false; var _stuck := 0.0; var _huh_cd := 0.0; var lines_seen := {}; var view_r := 8.0; var view_a := .9; var unseen := 0.0; var witness := 0.0; var why := ""; var cover_t := 0.0; var robbed := false; var call_t := 0.0; var flank := 0.0; var track_cd := 0.0; var kick := 0.0; var captor = null; var handler := false; var whistle_t := 9.0
+var _n := 0; var _los := false; var _stuck := 0.0; var _huh_cd := 0.0; var lines_seen := {}; var view_r := 8.0; var view_a := .9; var unseen := 0.0; var witness := 0.0; var why := ""; var cover_t := 0.0; var robbed := false; var call_t := 0.0; var flank := 0.0; var track_cd := 0.0; var kick := 0.0; var captor = null; var handler := false; var whistle_t := 9.0; var _heard_run := -99.0; var first_shot := true; var _cue := 0; var mark := ""; var mark_t := -9.0
 
 func _ready():
 	setup("guard"); idle_clip = "idle2" if voice % 2 == 0 else "idle"; var hs: float = [1.0, .985, 1.03, .965][(voice + int(absf(position.x))) % 4]; model.scale = Vector3.ONE * hs; visor = surface_mat("visor"); _n = randi() % 4; chat_t = randf_range(6, 16); home = global_position; home_f = facing; model.rotation.y = facing
@@ -22,19 +22,53 @@ func bark(s: String, force := false):
 	if not force: for x in G.speaking: if x.node == self: return
 	var id := _v(s)
 	if rank == "serg" and s in ["clear", "come"]: id = "s_clear" if s == "clear" else "s_order1"
-	G.speak(id, self)
+	var L := G.speak(id, self)
+	if id == "g1_nothing" and not G.said.has("m_rats"): get_tree().create_timer(L + .5).timeout.connect(func(): G.radio("m_rats"))
 	pose.jolt(Vector3(randf_range(.02, .06), randf_range(-.06, .06), 0))
 
-func goto(p: Vector3, r := false): tgt = p; run = r; agent.target_position = p; _stuck = 0
+const COURT := Vector3(-4, 0, -20.4)
+var _pol := 0.0; var _oi := 0.0
+func _polite(dt: float) -> bool:
+	if rank != "serg" or stage != 0 or G.checkpoint != 1 or "pass" in G.tapes or G.player.bot and not G.level.real or route.is_empty() or route[ri].get("act", "") != "pass" or global_position.distance_to(G.player.global_position) > 24: _pol = 0.0; return false
+	G.radio("m_barrier", true, false, .5); _pol += dt; return G.radio_busy() and _pol < 4.5
+## how long until he is at the door and speaking
+func _eta() -> float:
+	if G.checkpoint > 1 or "pass" in G.tapes or route.is_empty() or stage > 0: return 99.0
+	var s: float = wait_t; var at := global_position; var i := ri if wait_t <= 0 else (ri + 1) % route.size()
+	for k in route.size():
+		var r: Dictionary = route[i]; s += at.distance_to(r.p) / (2.0 if G.easy else 1.3); at = r.p
+		if r.get("act", "") == "pass": return s
+		s += r.get("w", 0.0); i = (i + 1) % route.size()
+	return 99.0
+## Voss shouts at the dog handlers on his way out: the best voice in the yard to steal
+func _hold_air(secs: float): if G.checkpoint == 1 and global_position.distance_to(G.player.global_position) < 26: G.hush_radio(secs)
+func _order_later(secs: float):
+	await get_tree().create_timer(secs).timeout
+	for i in 40:   # not under Marlow
+		if not is_inside_tree() or G.checkpoint != 1 or state != "patrol" or "pass" not in G.tapes or G.tape_audio.get("come", "") == "s_order1": return
+		if not G.radio_busy() and G.time > G._lesson: _order(); return
+		await get_tree().create_timer(.2).timeout
+func _order(): _hold_air(3.2); bark("come", true); pose.jolt(Vector3(.06, .3, 0))
+var ordered := false
+func goto(p: Vector3, r := false):
+	if G.easy and p.z < -21.6 and global_position.z > -22.0 and state != "patrol":
+		p = COURT + Vector3(randf_range(-1.2, 1.2), 0, 0)
+		if G.phase == "alert" and global_position.distance_to(COURT) < 5.0 and sees <= 0:
+			G.phase_t = minf(G.phase_t, 1.2)
+			if not G.said.has("nothere"): G.said["nothere"] = true; bark("nothere", true)
+	tgt = p; run = r; agent.target_position = p; _stuck = 0
 func at_goal(d := .7) -> bool: return Vector2(global_position.x - tgt.x, global_position.z - tgt.z).length() < d or _stuck > 2.5
 
 func investigate(p: Vector3, urg := false):
 	if not (can_task() or state == "sleep"): return
 	if state == "sleep": wake()
+	ordered = false
+	if state != "curious": mark = "?"; mark_t = G.time
 	state = "curious"; stage = 0; st = .25 if urg else .9; urgent = urg; goto(p, urg); look_dir = p - global_position; vend = null
 
 func begin_search(p: Vector3):
 	if state in ["down", "sleep"]: return
+	if not is_inside_tree(): return
 	state = "search"; stage = 0; aware = .4; search_pts = []
 	for i in 4: var a := randf() * TAU; search_pts.append(NavigationServer3D.map_get_closest_point(get_world_3d().navigation_map, p + Vector3(cos(a), 0, sin(a)) * randf_range(2, 11)))
 	goto(search_pts[0], true)
@@ -49,7 +83,7 @@ func _go_route():
 
 # ---------------------------------------------------------------- senses
 func hear(p: Vector3, r: float, kind: String, src):
-	if state in ["down"]: return
+	if state in ["down"] or soothed > 0 and kind != "loud": return
 	var d := global_position.distance_to(p); var rr := r * (.35 if state == "sleep" else 1.0)
 	if G.is_indoors(p) != G.is_indoors(global_position): rr *= .4
 	if kind != "loud" and d > 2.0 and not ray(global_position + Vector3.UP * 1.6, p + Vector3.UP * .5).is_empty(): rr *= .7   # walls and containers muffle
@@ -59,22 +93,36 @@ func hear(p: Vector3, r: float, kind: String, src):
 	if src == G.dog and is_instance_valid(G.dog) and G.dog.friend == false and kind == "bark": if not G.easy: G.alert(p, "Biscuit barked at you")
 	if src != null and src == G.dog and kind == "bark": return
 	if _huh_cd <= 0 and state != "search": bark("huh"); G.sfx("sting_huh", null, -12); _huh_cd = 5; pose.jolt(Vector3(-.08, 0, 0))
+	# running past a guard twice is an invitation: he cuts you off instead of walking to where you were
+	if src == G.player and kind == "step" and r > 8.0:
+		if G.time - _heard_run < 7.0 and G.time - _heard_run > .8 and can_task():
+			var v: Vector3 = G.player.velocity * 2.0; v.y = 0; aware = maxf(aware, .6); look_dir = p - global_position
+			if state != "curious" or not urgent: investigate(p + v, true)
+			else: goto(p + v, true)
+			_heard_run = G.time; return
+		if G.time - _heard_run > .8: _heard_run = G.time
 	aware = maxf(aware, .4); investigate(p, state == "search")
 
 func hear_tape(p: Vector3, kind: String, d: float):
 	if state in ["down", "sleep"]: return
 	match kind:
 		"clear":
+			if rank == "pier" and G.easy and G.checkpoint == 0: # he hears himself say it, and believes it
+				state = "patrol"; stage = 0; aware = 0; call_t = 0; soothed = 22.0; if G.phase != "calm": G.calm_down()
+				goto(global_position); wait_t = 22.0; look_dir = Vector3(.3, 0, 1); G.toast.emit("HE BELIEVES HIMSELF"); return
 			if state == "alert" and call_t > 0: call_t = 0; G.toast.emit("CONTROL HEARD \"ALL CLEAR\""); begin_search(G.last_known); return
 			if state in ["curious", "search"] or G.phase == "search": aware = 0; get_tree().create_timer(d).timeout.connect(func(): if G.phase == "search": G.calm_down() elif state in ["curious", "search"]: bark("nothing"); stand_down())
 		"come", "snore", "chat":
-			if state != "alert" and can_task(): state = "curious"; stage = 0; urgent = false; st = .6; aware = .1; goto(p); look_dir = p - global_position
+			if state != "alert" and can_task():
+				if kind == "come" and G.tape_audio.get("come", "") == "s_order1" and rank != "serg": urgent = true; state = "curious"; stage = 0; st = .3; aware = 0; goto(p, true); look_dir = p - global_position; ordered = true; bark("yessir", true); G.radio("m_order", true, false, 5); return
+				mark = "?"; mark_t = G.time; state = "curious"; stage = 0; urgent = false; st = .6; aware = .1; goto(p); look_dir = p - global_position
 		"hum": if can_task(): dazed = 2.0
 		"whistle": if can_task(): look_dir = p - global_position; wait_t = maxf(wait_t, 1.5)
 
 func _look(dt):
 	_n += 1; var P = G.player; sees = 0.0
-	if state in ["down", "sleep"] or dazed > 0 or P.dead or G.ending or not G.started: aware = maxf(0, aware - dt); return
+	soothed = maxf(0, soothed - dt)
+	if state in ["down", "sleep"] or dazed > 0 or soothed > 0 or P.dead or G.ending or not G.started: aware = maxf(0, aware - dt); return
 	var stoop: bool = clip == "search"; var eye := global_position + Vector3.UP * (.75 if stoop else 1.62) + fwd() * (.45 if stoop else .0); var c: Vector3 = P.global_position + Vector3.UP * (.34 if P.prone else .65 if P.crouch else 1.15); var v := c - eye; var d := v.length()
 	if P.hidden != null or d > 34: _los = false
 	elif _n % 4 == 0:
@@ -92,6 +140,8 @@ func _look(dt):
 	if P.moving < .1: vis *= .85
 	if P.roofed and P.prone and d > 3.0 and (G.easy or state != "alert"): _los = false   # tucked away under something
 	var rng: float = lerpf(G.d(3.8, 5.5), G.d(13.0, 27.0), clampf(vis, 0, 1)) * (1.35 if hard else 1.0)
+	if ang < .62 and not P.prone: rng = maxf(rng, G.d(7.5, 9.0) * (.72 if P.crouch else 1.0))   # nobody misses a figure standing right in front of them
+	view_r = maxf(view_r, rng * .95)
 	if G.grace > 0 and state != "alert": aware = 0; return
 	if _los and P.hidden == null and d < rng and (ang < fov or d < 1.1):
 		if P.disguised and P.seen_deploy <= 0:
@@ -102,7 +152,10 @@ func _look(dt):
 			sees = clampf((1.0 - d / rng) * 1.4 + .12, 0, 1) * (1.0 if ang < .6 else .6)
 			var k := sees * (.55 + vis) * (1.6 if state in ["curious", "search"] else 1.0)
 			if d < 3.0: k = maxf(k, G.d(1.3, 1.6))
-			aware = minf(1, aware + k * dt * G.d(.5, 1.05))
+			if G.easy and rank == "pier" and G.checkpoint == 0: k *= .45   # the first guard is a teacher
+			aware = minf(1 if not (G.easy and rank == "pier" and G.checkpoint == 0 and not G.level.gate.open) else .7, aware + k * dt * G.d(.5, 1.05))   # and never raises the alarm before you have your first tape
+			if G.easy and rank == "pier" and G.checkpoint == 0 and aware >= .69 and aware < .72 and not G.level.gate.open and d < 6.0 and G.time > _oi and not G.radio_busy() and G.time - G.get_meta("pier_said", -99.0) > 4.0: # he has seen you, and he is too bored to report it
+				_oi = G.time + 7.0; bark("oi", true); look_dir = P.global_position - global_position; if d < 3.2: P.velocity = v.normalized() * 6.0; P.lock = .35; P.pose.jolt(Vector3(-.25, 0, 0)); pose.jolt(Vector3(.2, 0, 0)); G.sfx("grab", P.global_position, -4); P.shake = .12
 	if sees <= 0: aware = maxf(0, aware - dt * (G.d(.12, .05) if state in ["curious", "search"] else G.d(.32, .16)))
 	if state == "alert":
 		if sees > 0: G.last_known = P.global_position; G.phase_t = G.d(5.0, 9.0)
@@ -123,11 +176,13 @@ func _look(dt):
 func become_alert(shout := false):
 	if state in ["down"]: return
 	if state == "sleep": wake()
-	var first := state != "alert"; state = "alert"; aware = 1; fire_t = .75; vend = null; flank = 0.0
-	if first: pose.jolt(Vector3(-.16, .05, 0))
+	var first := state != "alert"; state = "alert"; aware = 1; fire_t = .75; first_shot = true; vend = null; flank = 0.0
+	if first: pose.jolt(Vector3(-.16, .05, 0)); mark = "!"; mark_t = G.time
 	if G.phase == "alert": fire_t = .5; return
 	# he has to get the word out first: a chance to stop him
-	if shout and call_t <= 0: bark("alert", true); call_t = G.d(3.2, 1.7); unseen = 0.0; if why != "": G.cause = why; G.last_known = G.player.global_position; G.sfx("sting_huh", null, -2)
+	if shout and call_t <= 0:
+		bark("alert", true); call_t = 4.5 if G.easy and rank == "pier" else G.d(3.2, 1.7); unseen = 0.0; if why != "": G.cause = why
+		G.last_known = G.player.global_position; G.sfx("spotted", null, 0); G.reflex(self, G.d(1.7, 1.0))
 
 # ---------------------------------------------------------------- brain
 func _physics_process(dt):
@@ -147,17 +202,24 @@ func _physics_process(dt):
 	else:
 		match state:
 			"patrol":
+				if rank == "serg" and _n % 10 == 0 and G.checkpoint == 1: G.voss_eta = _eta(); G.voss_t = G.time
+				if rank == "serg" and G.easy and _n % 30 == 0 and G.checkpoint == 1 and "pass" not in G.tapes and _cue < 3 and ri > 1 and not G.radio_busy() and G.time > G._lesson and G.player.global_position.z < 25 and not G.is_indoors(G.player.global_position): _cue += 1; ri = 0; stage = 0; wait_t = 0; look_dir = null; _go_route()
 				if wait_t > 0:
 					wait_t -= dt; face = look_dir
 					if wait_t <= 0 and route.size(): ri = (ri + 1) % route.size(); stage = 0; look_dir = null; _go_route()
 				elif at_goal():
-					if route.size():
+					if rank == "serg" and ri == 2 and G.checkpoint == 1 and "pass" in G.tapes and G.tape_audio.get("come", "") != "s_order1" and global_position.distance_to(G.player.global_position) < 18 and not G.radio_busy() and G.time > G._lesson: _order()
+					if _polite(dt): pass   # he straightens up at the door and lets the radio finish
+					elif route.size():
 						var r: Dictionary = route[ri]; look_dir = Vector3(sin(r.f), 0, cos(r.f)) if r.has("f") else null; face = look_dir
 						if r.get("act", "") == "pass" and stage == 0:
-							stage = 1; wait_t = G.speak("s_pass", self) + .4; var dd := wait_t; get_tree().create_timer(dd).timeout.connect(func(): if is_inside_tree() and state == "patrol": G.level.voice_door_open())
+							stage = 1; wait_t = G.speak("s_pass", self) + .4; _hold_air(wait_t); _order_later(wait_t + 1.6); var dd := wait_t; get_tree().create_timer(dd).timeout.connect(func(): if is_inside_tree() and state == "patrol": G.level.voice_door_open())
 						else: wait_t = r.get("w", .05)
 					else: wait_t = 5; look_dir = Vector3(sin(home_f), 0, cos(home_f))
-				else: spd = 1.3
+				else:
+					spd = 1.3 if rank != "serg" or not G.easy else 2.0
+					if rank == "serg" and G.checkpoint == 1 and "pass" not in G.tapes and route.size() and route[ri].get("act", "") == "pass" and global_position.distance_to(tgt) < 13.0 and global_position.distance_to(G.player.global_position) < 26: G.hush_radio(.5)   # the air is his now
+					if rank == "serg" and route.size() and route[ri].get("act", "") == "pass" and global_position.distance_to(tgt) < 7.0 and global_position.distance_to(G.player.global_position) < 19: G.radio("m_barrier", true, false, .5)
 				_idle_talk(dt); _thirst()
 			"curious":
 				if stage == 0:
@@ -165,10 +227,12 @@ func _physics_process(dt):
 					if st <= 0: stage = 1
 				elif stage == 1:
 					spd = 3.4 if urgent else 1.55
-					if at_goal(1.1): stage = 2; st = G.d(3.0, 4.5)
+					if at_goal(1.1) or ordered and global_position.distance_to(tgt) < 2.6:
+						stage = 2; st = G.d(3.0, 4.5)
+						if ordered: st = G.d(12.0, 8.0); bark("nosarge", true)
 				else:
 					st -= dt; play("search" if st > 1.2 else "look", 1.2, .5)
-					if st <= 0: bark("nothing"); stand_down()
+					if st <= 0: bark("nothing" if not ordered else "hatethat"); ordered = false; stand_down()
 			"search":
 				spd = 2.7 if stage == 0 else 1.7
 				if at_goal(1.2):
@@ -179,6 +243,8 @@ func _physics_process(dt):
 				if call_t > 0:
 					call_t -= dt; face = G.last_known - global_position; unseen = 0.0 if sees > 0 else unseen + dt
 					if unseen > G.d(1.0, 1.5): call_t = 0; bark("lost", true); G.toast.emit("HE LOST YOU\nno call went out"); begin_search(G.last_known)
+					elif call_t <= 0 and G.easy and rank == "pier" and not G.stats.has("static"): # Easy: the storm eats the very first call
+						G.stats["static"] = true; G.sfx("tape_on", global_position, 4, .5); G.toast.emit("STORM STATIC\nhis call did not get through. Hide!"); bark("lost", true); begin_search(G.last_known); soothed = 7.0
 					elif call_t <= 0: G.alert(G.last_known, why)
 				elif G.phase != "alert": begin_search(G.last_known)
 				elif sees > 0 and d < 22:
@@ -219,7 +285,9 @@ func _physics_process(dt):
 	if spd > 0 and dazed <= 0:
 		var nx := agent.get_next_path_position(); want = nx - global_position; want.y = 0
 		if want.length() > .05: want = want.normalized() * spd; face = want if not aim else face
-		if Vector2(velocity.x, velocity.z).length() < .25: _stuck += dt
+		if Vector2(velocity.x, velocity.z).length() < .25:
+			_stuck += dt
+			if tgt != Vector3.ZERO and _stuck > .8 and _stuck - dt <= .8: agent.target_position = tgt   # no progress: ask for a fresh path before giving up
 		else: _stuck = maxf(0, _stuck - dt)
 	velocity = Vector3(move_toward(velocity.x, want.x, dt * 14), velocity.y - 14 * dt, move_toward(velocity.z, want.z, dt * 14)); slide(want)
 	var sp := Vector2(velocity.x, velocity.z).length()
@@ -236,17 +304,14 @@ func _physics_process(dt):
 
 ## Wet prints on a dry floor lead straight to you
 func _tracks(eye: Vector3):
-	var best = null
-	for q in G.level.prints:
-		var v: Vector3 = q.pos - global_position
-		if v.length() < 5.5 and fwd().angle_to(Vector3(v.x, 0, v.z)) < 1.0 and (best == null or q.t > best.t) and ray(eye, q.pos + Vector3.UP * .1).is_empty(): best = q
-	if best == null: return
-	for k in 40:   # follow the freshest chain to its end
-		var nx = null
-		for q in G.level.prints: if q.t > best.t and q.pos.distance_to(best.pos) < 1.6 and (nx == null or q.t < nx.t): nx = q
-		if nx == null: break
-		best = nx
-	track_cd = 30; bark("prints", true); G.stats.seen += 1; aware = .35; look_dir = best.pos - global_position; investigate(best.pos); state = "curious"
+	var pr: Array = G.level.prints; var best := -1   # prints are stored in the order they were made
+	for i in pr.size():
+		var q: Dictionary = pr[i]; var v: Vector3 = q.pos - global_position
+		if v.length() < 5.5 and fwd().angle_to(Vector3(v.x, 0, v.z)) < 1.0 and ray(eye, q.pos + Vector3.UP * .1).is_empty(): best = i
+	if best < 0: return
+	while best + 1 < pr.size() and pr[best + 1].pos.distance_to(pr[best].pos) < 2.5: best += 1   # follow the freshest chain to its end
+	var end: Vector3 = pr[best].pos
+	track_cd = 30; bark("prints", true); G.stats.seen += 1; aware = .35; look_dir = end - global_position; investigate(end); state = "curious"
 
 # ---------------------------------------------------------------- held up
 func freeze(by):
@@ -262,6 +327,10 @@ func seize(_by): state = "seized"; G.hush(self); call_t = 0; aware = 0; sees = 0
 
 func _idle_talk(dt):
 	chat_t -= dt
+	if rank == "pier" and G.checkpoint == 0 and "clear" not in G.tapes:   # your first voice: he reports in, again and again, until you have it
+		if chat_t > 5.0: chat_t = 5.0
+		if chat_t <= 0 and global_position.distance_to(G.player.global_position) < 17 and not G.radio_busy(): chat_t = 5.0; bark("clear"); G.set_meta("pier_said", G.time)
+		return
 	if chat_t <= 0:
 		chat_t = randf_range(13, 24)
 		if global_position.distance_to(G.player.global_position) < 26 and not G.radio_busy() and G.speaking.is_empty(): bark(["clear", "chat", "come"][randi() % 3] if rank != "serg" else ["clear", "come"][randi() % 2])
@@ -274,11 +343,11 @@ func _thirst():
 			state = "drink"; vend = v; stage = 0; bark("thirsty"); goto(v.pos + v.front * 1.0); return
 
 func _fire(d: float):
-	kick = 1.0; pose.jolt(Vector3(-.09, randf_range(-.03, .03), 0)); fire_t = (randf_range(.32, .6) if randf() < .7 else 1.1) * G.d(1.7, 1.0); var P = G.player; var a := rifle.global_transform * Vector3(0, .04, .6); G.sfx("rifle", a, 0, randf_range(.95, 1.05), 90)
+	kick = 1.0; pose.jolt(Vector3(-.09, randf_range(-.03, .03), 0)); fire_t = (randf_range(.32, .6) if randf() < .7 else 1.1) * G.d(1.3, 1.0); var P = G.player; var a := rifle.global_transform * Vector3(0, .04, .6); G.sfx("rifle", a, 0, randf_range(.95, 1.05), 90); if is_instance_valid(G.listener): G.listener.shot(self)
 	var fl := OmniLight3D.new(); fl.light_color = Color(1, .7, .35); fl.light_energy = 6; fl.omni_range = 7; G.level.add_child(fl); fl.global_position = a; get_tree().create_timer(.05).timeout.connect(fl.queue_free)
 	var c: float = clampf(1.05 - d / 24.0, .15, .85) * G.d(.7, 1.0) * (.55 if P.moving > 3.5 else 1.0) * (.6 if P.prone else .8 if P.crouch else 1.0)
-	var hit := randf() < c; var e: Vector3 = P.global_position + Vector3.UP * (.3 if P.prone else .8); if not hit: e += Vector3(randf_range(-.9, .9), randf_range(-.2, .7), randf_range(-.9, .9))
-	G.level.tracer(a, e, hit); if hit: P.hurt(G.d(8, 12), global_position)
+	var hit: bool = randf() < c and not (G.stats.get("shots", 0) == 0 or first_shot); first_shot = false; G.stats["shots"] = 1; var e: Vector3 = P.global_position + Vector3.UP * (.3 if P.prone else .8); if not hit: e += Vector3(randf_range(-.9, .9), randf_range(-.2, .7), randf_range(-.9, .9))
+	G.level.tracer(a, e, hit); if hit: P.hurt(G.d(11, 14), global_position)
 
 func _colors():
 	var c := Color(.72, .88, 1.0); var e := 3.0
@@ -291,11 +360,15 @@ func _colors():
 # ---------------------------------------------------------------- knock-outs
 func dart(at: Vector3):
 	if state == "down": return
-	if state == "sleep": taken(G.player); return
+	if state in ["sleep", "held"]: taken(G.player); return
 	if at.y - global_position.y > 1.5: taken(G.player); return
-	dazed = G.d(1.0, 3.2 if state != "alert" else 1.8); pose.jolt(Vector3(.22, .25, .1)); if call_t > 0: call_t = 0; G.toast.emit("RADIO CALL CUT OFF")
-	bark("huh", true); await get_tree().create_timer(dazed - .1).timeout
-	if is_inside_tree() and state != "down": taken(G.player)
+	if dazed > 0 and _darted: taken(G.player); return   # the second one puts him under
+	# a body hit only stuns him: his call waits, and he is yours if you are quick
+	dazed = G.d(3.0, 2.2); _darted = true; pose.jolt(Vector3(.22, .25, .1)); bark("huh", true); G.toast.emit("STUNNED\ntake him down [E], or dart him again"); await get_tree().create_timer(dazed + .05).timeout
+	if not is_inside_tree() or state in ["down", "seized"]: return
+	_darted = false
+	if can_task(): aware = maxf(aware, .5); investigate(G.player.global_position, true)
+var _darted := false; var soothed := 0.0
 
 func taken(by):
 	if state == "down": return
@@ -303,7 +376,7 @@ func taken(by):
 	call_t = 0; state = "down"; G.hush(self); aware = 0; sees = 0; pose.r_w = 0; pose.l_w = 0; torch.hide(); col.disabled = true; collision_layer = 0; rifle.hide(); visor.emission_energy_multiplier = 0
 	if rag == null or not rag.on: collapse(Vector3(randf_range(-.4, .4), 0, randf_range(-.4, .4)) + (-fwd() * .5 if by == G.player else Vector3.ZERO))
 	G.guard_down(self); await get_tree().create_timer(.55).timeout
-	if is_inside_tree() and state == "down": G.sfx("step_c1", rag.at("Hips"), 2, .6)
+	if is_inside_tree() and state == "down": G.sfx("bodyfall", rag.at("Hips"), 2, randf_range(.94, 1.06))
 
 ## the root follows the limp body until it settles, then it is baked to a still pose
 func _limp(dt):

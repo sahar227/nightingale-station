@@ -3,9 +3,9 @@ extends Node3D
 var flash := 0.0
 var masking := false
 var state := "wait"   # wait -> flash -> count -> thunder
-var t := 9.0
+var t := 24.0
 var sun: DirectionalLight3D
-var warn := false; var rain: GeometryInstance3D
+var _hold := 0.0; var warn := false; var rain: GeometryInstance3D
 var splash: GPUParticles3D
 var _out: AudioStreamPlayer
 var _in: AudioStreamPlayer
@@ -15,6 +15,7 @@ const MASK := 5.0
 signal struck
 
 func _ready():
+	if G.checkpoint == 3: t = 8.0   # a second try never waits long for thunder
 	G.weather = self
 	sun = DirectionalLight3D.new(); sun.light_color = Color(.75, .85, 1.0); sun.light_energy = 0; sun.shadow_enabled = true; sun.rotation_degrees = Vector3(-52, 40, 0); sun.directional_shadow_max_distance = 60; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; add_child(sun)
 	if Lite.on(): rain = Lite.rain(); add_child(rain)
@@ -44,15 +45,31 @@ func _process(dt):
 		_out.volume_db = move_toward(_out.volume_db, -34.0 if inside else -9.0, dt * 50); _in.volume_db = move_toward(_in.volume_db, -10.0 if inside else -50.0, dt * 50); _wind.volume_db = move_toward(_wind.volume_db, -30.0 if inside else -15.0, dt * 30)
 	t -= dt
 	match state:
-		"wait": warn = t < 1.6; if t <= 0: strike()
+		"wait":
+			# the first storm is a lesson: it waits until Marlow has finished talking about the yard
+			if G.started and is_instance_valid(G.player) and not G.player.bot and G.checkpoint < 2 and not G.said.has("m_flash") and not G.is_indoors(G.player.global_position):
+				if _go and (G.voss_eta > 7.5 or G.time - G.voss_t > .6) and G.time > G._air or _lesson_ready(): _go = true; t = minf(t, 1.7)
+				elif _hold < 90: _go = false; t = maxf(t, 1.7); _hold += dt
+			warn = t < 1.6
+			if t < 1.2 and t > 0 and G.started and G.checkpoint < 2 and not G.is_indoors(G.player.global_position): _teach()   # he counts it in: the flash falls on "one"
+			if t <= 0: strike()
 		"count":
 			flash = move_toward(flash, 0, dt * 1.7) if t < COUNT - .32 else (1.0 if fmod(t, .14) > .05 else .35)
 			if t <= 0:
-				state = "thunder"; t = MASK; masking = true; G.sfx("thunder%d" % (randi() % 3), null, 2 if not (cam and G.is_indoors(cam.global_position)) else -7, randf_range(.9, 1.08))
+				state = "thunder"; t = MASK; masking = true
+				if _armed: _armed = false; get_tree().create_timer(.4).timeout.connect(func(): G.radio("m_boom", true, false, 1.2)); get_tree().create_timer(2.5).timeout.connect(func(): G.said["m_boom"] = true)   # now or never
+				G.sfx("thunder%d" % (randi() % 3), null, 2 if not (cam and G.is_indoors(cam.global_position)) else -7, randf_range(.9, 1.08))
 		"thunder":
 			flash = 0
 			if t <= 0: state = "wait"; t = randf_range(10, 17); masking = false
 	sun.light_energy = flash * 4.0 + .0001
 	sun.visible = flash > .01 or not Lite.on()   # a second shadowed light costs the browser a whole extra pass
 
-func strike(): warn = false; state = "count"; t = COUNT; flash = 1; struck.emit()
+var _go := false; var _armed := false
+func _teach():
+	if G.said.has("m_flash"): return
+	G._lesson = G.time + 1.2 + COUNT + 2.6; _armed = true; G.radio("m_flash", true, true, .5)
+## the gate is open, nobody is talking, and the sergeant will not speak before it is over
+func _lesson_ready() -> bool: return (G.level.gate.open or G.checkpoint > 0) and G.time > G._air and not G.radio_busy() and (G.voss_eta > 11.0 or G.time - G.voss_t > .6)
+func strike():
+	warn = false; state = "count"; t = COUNT; flash = 1; struck.emit()

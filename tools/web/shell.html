@@ -33,6 +33,7 @@ const canon=t=>{ if(!t.includes('MAX_FORWARD_LIGHTS')||!t.includes('#define BASE
  for(const n of ['uniform1ui','uniform1i','uniform1f']){const f=P[n]; P[n]=function(l,v){if(l===null||l===undefined) return; if(l.c===v) return; l.c=v; f.call(this,l,v)}}
  for(const [n,c] of [['uniform2fv',2],['uniform3fv',3],['uniform4fv',4]]){const f=P[n]; P[n]=function(l,d,o,z){if(l===null||l===undefined) return; o=o||0; const m=z||d.length-o; if(m!==c){l.c=null; f.call(this,l,d,o,z||0); return}
   const p=l.c||(l.c=new Float32Array(c).fill(NaN)); let same=true; for(let i=0;i<c;i++) if(p[i]!==d[o+i]){same=false; p[i]=d[o+i]} if(!same) f.call(this,l,p)}} })();
+addEventListener('beforeunload',e=>{if(document.pointerLockElement) e.preventDefault()});   /* a stray Ctrl+W should not end the game */
 const CFG=$GODOT_CONFIG, el=i=>document.getElementById(i), part={dl:0,sh:0}; let phase='Loading';
 const show=()=>{el('fill').style.width=Math.round((part.dl*.55+part.sh*.45)*100)+'%'; el('msg').textContent=phase};
 const gunzip=r=>r.body.pipeThrough(new DecompressionStream('gzip'));

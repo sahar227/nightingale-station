@@ -10,7 +10,7 @@ func setup(name_: String, sc := 1.0, rad := .32, h := 1.75):
 	model = _packed[name_].instantiate(); add_child(model); model.scale = Vector3.ONE * sc; Mats.apply(model)
 	ap = model.find_child("AnimationPlayer", true, false); skel = model.find_child("Skeleton3D", true, false); mesh = skel.find_children("*", "MeshInstance3D", true, false)[0]
 	if Lite.on(): Lite.proxy(mesh, name_)
-	mesh.extra_cull_margin = 2.0
+	mesh.extra_cull_margin = 2.0; mesh.set_instance_shader_parameter("rim_e", {"wren": .16, "guard": .10, "tallow": .08}.get(name_, .1))   # storm light catching the edges, so nobody is black on black
 	for a in ap.get_animation_list():
 		if a not in ["fall", "getup", "drink", "duck"]: ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	pose = PoseMod.new(); skel.add_child(pose); pose.body = self; pose.seed_ = randf() * 9
@@ -36,7 +36,7 @@ func loco(speed: float, crouch := false, tense := false, crawl := false):
 	_ct = 0.0 if not crawl else _ct + dt
 	if crawl: play("crawl", maxf(speed / SPEED.crawl, .45 if _ct < .7 else 0.0), .30); ap.advance(dt * .6 if _ct < .5 and speed < .2 else 0.0); return
 	if speed < .12: play("kneel" if crouch else idle_clip, 1.0, .35); return
-	var c := "crouch" if crouch else ("run" if speed > 2.2 else ("creep" if tense else ("limp" if hurt_walk else ("stride" if speed > (1.45 if clip == "stride" else 1.6) else "walk"))))
+	var c := "crouch" if crouch else ("run" if speed > 2.6 else ("creep" if tense else ("limp" if hurt_walk else ("stride" if speed > (1.45 if clip == "stride" else 1.6) else "walk"))))
 	play(c, clampf(speed / SPEED[c], .4, 2.1), .25)
 
 var rag: Ragdoll

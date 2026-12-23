@@ -2,7 +2,7 @@ extends Node3D
 ## Nightingale Station, built in code from the Sculta prop set. North is -Z.
 var P := {}; var inter: Array = []; var lockers: Array = []; var doors: Array = []; var real_vend: Array = []
 var generator_pos := Vector3(12, 0, -36); var breaker_pos := Vector3(18.3, 0, 2); var power_t := 0.0; var fixer = null
-var nav: NavigationRegion3D; var world: Node3D; var voice_door; var glows := {}; var noise_tex: NoiseTexture2D; var choir: Node3D; var env: Environment; var sky: ShaderMaterial; var beacon: Node3D
+var nav: NavigationRegion3D; var world: Node3D; var voice_door; var glows := {}; var room: Array = []; var noise_tex: NoiseTexture2D; var choir: Node3D; var env: Environment; var sky: ShaderMaterial; var beacon: Node3D
 var hook: Node3D; var hook_state := 0; var fixtures: Array = []; var _mc := {}
 var m_conc; var m_wall; var m_int; var m_floor; var m_metal; var m_roof; var m_ground; var m_wood
 
@@ -12,10 +12,11 @@ func _ready():
 	for c in ps.get_children(): P[String(c.name)] = c
 	noise_tex = Mats.noise()
 	m_ground = wet("Asphalt031", Color(.26, .27, .29), .3, .55); m_conc = wet("Concrete034", Color(.30, .30, .29), .3, .45)
-	m_wall = wet("Concrete042A", Color(.58, .60, .60), .3, 0.0, .8, 1.0); m_int = wet("PaintedMetal012", Color(.30, .37, .335), .35, 0.0, .8, .7); m_floor = wet("Tiles138", Color(.95, 1.0, 1.0), .5, 0.0, .45, .6); m_metal = Mats.world("MetalPlates006", Color(.4, .42, .44), .5, .6, .5); m_roof = wet("Asphalt025C", Color(.6, .6, .62), .35, .6); m_wood = Mats.get_mat("wood")
+	m_wall = wet("Concrete042A", Color(.58, .60, .60), .3, 0.0, .8, 1.0); m_int = wet("PaintedMetal012", Color(.30, .37, .335), .35, 0.0, .8, .7); m_floor = wet("Tiles138", Color(.95, 1.0, 1.0), .5, 0.0, .45, .6); m_floor.set_shader_parameter("dirt", .35); m_metal = Mats.world("MetalPlates006", Color(.4, .42, .44), .5, .6, .5); m_roof = wet("Asphalt025C", Color(.6, .6, .62), .35, .6); m_wood = Mats.get_mat("wood")
 	world = Node3D.new(); nav = NavigationRegion3D.new(); add_child(nav); nav.add_child(world)
 	var T := Time.get_ticks_msec()
-	for f in [_environment, _terrain, _yard, _building, _courtyard, _lighthouse, _bake, _doors_init, _lite]:
+	scn = load("res://scripts/scenery.gd").new(self)
+	for f in [_environment, _terrain, _yard, scn.yard, _building, scn.inside, _courtyard, scn.court, _lighthouse, _bake, _doors_init, _lite]:
 		f.call()
 		if OS.has_feature("editor") or "--dev" in OS.get_cmdline_user_args(): print("level %s %d ms" % [f.get_method(), Time.get_ticks_msec() - T]); T = Time.get_ticks_msec()
 
@@ -64,7 +65,12 @@ func light(p: Vector3, rng: float, en: float, col: Color, ang: float, power := t
 	var e := {"node": s, "pos": p + Vector3.DOWN * .15, "shoot": p, "range": rng, "energy": 1.25, "dir": Vector3.DOWN, "cos": cos(deg_to_rad(ang)), "on": true, "power": power, "glass": null}; G.lights.append(e); return e
 func lamp(x: float, z: float, rot: float):
 	var c := put("lamppost", Vector3(x, 0, z), rot, false); _col(c, Vector3(.2, 5.5, .2), 1, Vector3(0, 2.75, 0)); var h := Vector3(x, 5.68, z) + Vector3(sin(rot), 0, cos(rot)) * 1.15
-	var l := light(h, 14, 22, Color(1, .72, .40), 58, true, true, 1.6); l.shoot = h + Vector3.UP * .1; l.glass = [c, "lamp"]
+	var l := light(h, 14, 22, Color(1, .72, .40), 58, true, true, 1.6); l.shoot = h + Vector3.UP * .1; l.glass = [c, "lamp"]; streak(l, h, Color(1, .70, .38), .5, -.13 if z < -22 else 0.0)
+## wet reflection that belongs to a lamp: shares its fate when shot out or in a blackout
+func streak(l: Dictionary, h: Vector3, c: Color, s: float, ground := 0.0, wide := .55):
+	var q := MeshInstance3D.new(); var qm := QuadMesh.new(); q.mesh = qm; q.set_meta("fx", true); var m := ShaderMaterial.new(); m.shader = load("res://shaders/streak.gdshader"); m.set_shader_parameter("noise", noise_tex); m.set_shader_parameter("col", c); m.set_shader_parameter("strength", s * (1.0 if Lite.on() else .55)); m.set_shader_parameter("high", h.y - ground); m.set_shader_parameter("ground", ground); m.set_shader_parameter("wide", wide)
+	q.material_override = m; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.custom_aabb = AABB(Vector3(-40, -8, -40), Vector3(80, 10, 80)); q.position = h; add_child(q)
+	if not l.is_empty(): l["wet"] = q
 func ceil_light(x: float, z: float, col := Color(.80, .95, 1), en := 4.0, rot := 0.0):
 	var g := StandardMaterial3D.new(); g.emission_enabled = true; g.emission = col; g.emission_energy_multiplier = 4; g.albedo_color = Color(.1, .1, .1); box(Vector3(x, 4.02, z), Vector3(1.5, .08, .3), Mats.get_mat("gpaint"), false, 1, rot); var t := box(Vector3(x, 3.965, z), Vector3(1.35, .03, .2), g, false, 1, rot); t.cast_shadow = 0
 	var l := light(Vector3(x, 3.9, z), 10, en * 2.4, col, 76, true, true, .35); l.glass = [t, "m"]
@@ -116,13 +122,13 @@ func vendors() -> Array:
 var fill: DirectionalLight3D
 func _environment():
 	var we := WorldEnvironment.new(); env = Environment.new(); we.environment = env; add_child(we); var s := Sky.new(); sky = ShaderMaterial.new(); sky.shader = load("res://shaders/sky.gdshader"); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_128; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
-	env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(.38, .50, .70); env.ambient_light_energy = .34; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.background_mode = Environment.BG_SKY; env.sky = s; env.background_energy_multiplier = 1.0 if Lite.on() else .55; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(.42, .54, .70); env.ambient_light_energy = .42; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 2.3; env.glow_enabled = true; env.glow_intensity = .55; env.glow_bloom = .04; env.glow_hdr_threshold = 1.5; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	if not Lite.on(): env.ssao_enabled = true; env.ssao_radius = 1.4; env.ssao_intensity = 2.2; env.ssr_enabled = true; env.ssr_max_steps = 48; env.ssr_fade_in = .1; env.ssr_fade_out = 2.0
-	env.volumetric_fog_enabled = not Lite.on(); env.volumetric_fog_density = .016; env.volumetric_fog_albedo = Color(.62, .70, .82); env.volumetric_fog_length = 70; env.volumetric_fog_ambient_inject = .25; env.volumetric_fog_anisotropy = .45
-	env.adjustment_enabled = true; env.adjustment_contrast = 1.08; env.adjustment_saturation = .94
-	var moon := DirectionalLight3D.new(); moon.light_color = Color(.55, .70, 1); moon.light_energy = .42; moon.light_specular = .25; moon.rotation_degrees = Vector3(-42, 205, 0); moon.shadow_enabled = true; moon.directional_shadow_max_distance = 70; moon.light_angular_distance = 1.2; moon.light_volumetric_fog_energy = .3; add_child(moon); fill = DirectionalLight3D.new(); fill.light_color = Color(.42, .55, .80); fill.light_energy = .13; fill.light_specular = 0; fill.rotation_degrees = Vector3(-28, 20, 0); fill.light_volumetric_fog_energy = 0; fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(fill); moon.light_specular = .45; env.sdfgi_use_occlusion = true; env.sdfgi_cascades = 4; env.sdfgi_min_cell_size = .25; env.sdfgi_energy = 2.2; env.sdfgi_bounce_feedback = .45; env.sdfgi_read_sky_light = true; apply_quality()
-var lite: Lite
+	env.volumetric_fog_enabled = not Lite.on(); env.volumetric_fog_density = .0095; env.volumetric_fog_albedo = Color(.62, .70, .82); env.volumetric_fog_length = 70; env.volumetric_fog_ambient_inject = .12; env.volumetric_fog_anisotropy = .45
+	env.adjustment_enabled = true; env.adjustment_contrast = 1.10; env.adjustment_saturation = 1.04
+	var moon := DirectionalLight3D.new(); moon.light_color = Color(.55, .70, 1); moon.light_energy = .72; moon.light_specular = .25; moon.rotation_degrees = Vector3(-42, 205, 0); moon.shadow_enabled = true; moon.directional_shadow_max_distance = 70; moon.light_angular_distance = 1.2; moon.light_volumetric_fog_energy = .3; add_child(moon); fill = DirectionalLight3D.new(); fill.light_color = Color(.42, .55, .80); fill.light_energy = .13; fill.light_specular = 0; fill.rotation_degrees = Vector3(-28, 20, 0); fill.light_volumetric_fog_energy = 0; fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(fill); moon.light_specular = .45; env.sdfgi_use_occlusion = true; env.sdfgi_cascades = 4; env.sdfgi_min_cell_size = .25; env.sdfgi_energy = 2.2; env.sdfgi_bounce_feedback = .45; env.sdfgi_read_sky_light = true; apply_quality()
+var lite: Lite; var scn
 func _lite():
 	if Lite.on(): lite = Lite.new(); add_child(lite); lite.setup(self); lite.quality(G.quality)
 func apply_quality():
@@ -218,11 +224,11 @@ func _building():
 			if x > 0 and k == 0: continue
 			put("rack", Vector3(x, .03, -7.6 - k * .66 - (3.4 if k > 1 else 0.0)), PI / 2 if int(x * 10) % 4 == 0 else -PI / 2)
 	for k in 3: put("rack", Vector3(-10.4 + k * .64, .03, -13), 0)
-	var sh := OmniLight3D.new(); sh.position = Vector3(-8, 1.2, -11); sh.omni_range = 9; sh.light_color = Color(.15, 1, .5); sh.light_energy = .35; world.add_child(sh); G.loop3d("hum", sh, -9, 16, 3)
+	var sh := OmniLight3D.new(); sh.position = Vector3(-8, 1.2, -11); sh.omni_range = 9; sh.light_color = Color(.2, .8, 1); sh.light_energy = 1.0; sh.light_specular = .2; world.add_child(sh); G.loop3d("hum", sh, -9, 16, 3)
 	locker(Vector3(-17.4, .03, -19.5), PI / 2); locker(Vector3(5.6, .03, -20.5), -PI / 2)
 	# comms
 	for z in [-7.0, -9.4]: put("desk", Vector3(16.9, .03, z), -PI / 2); put("crt", Vector3(16.9, .79, z), -PI / 2, false); put("chair", Vector3(15.8, .03, z), -PI / 2, false)
-	put("desk", Vector3(9, .03, -20.8), 0); put("crt", Vector3(9, .79, -20.9), 0, false); locker(Vector3(17.4, .03, -17), -PI / 2); tape_log(3, Vector3(9.5, .80, -20.8)); put("rack", Vector3(13.5, .03, -21.2)); put("rack", Vector3(14.2, .03, -21.2)); ammo(Vector3(16.9, .82, -8.6), 4)
+	put("desk", Vector3(9, .03, -20.8), 0); put("crt", Vector3(9, .79, -20.9), 0, false); locker(Vector3(17.4, .03, -17), -PI / 2); put("desk", Vector3(-.5, .03, -19.7), 0); put("mug", Vector3(-.95, .80, -19.6), 1.0, false); tape_log(3, Vector3(-.2, .80, -19.6)); put("rack", Vector3(13.5, .03, -21.2)); put("rack", Vector3(14.2, .03, -21.2)); ammo(Vector3(16.9, .82, -8.6), 4)
 	# breaker
 	var bk := put("breaker", Vector3(18.25, 1.35, 2), PI / 2, false); breaker_pos = Vector3(18.9, 0, 2); add_inter(bk.position, 1.9, "Pull the fuse", func(_it): if G.power: set_power(false))
 	_crawl_ways()
@@ -262,14 +268,19 @@ func _low_yard():
 		for n in 7: put("pallet", Vector3(q[0] + .02 * (n % 3), n * .15, q[1]), q[2] + .04 * ((n * 7) % 3 - 1), false)
 		_col(box(Vector3(q[0], .53, q[1]), Vector3(.02, .02, .02), m_wood, false, 1, q[2]), Vector3(1.2, 1.06, 1.0))
 var grille: Dictionary
+## prying the intake open without thunder: somebody always comes to look
+func _pried(p: Vector3):
+	if G.thunder_masking(): return
+	var l: Array = G.guards.filter(func(g): return g.zone != "inside" and g.can_task()); l.sort_custom(func(a, b): return a.global_position.distance_to(p) < b.global_position.distance_to(p))
+	if l.size(): l[0].bark("huh", true); l[0].investigate(p, true); G.toast.emit("THE WHOLE YARD HEARD THAT")
 func _crawl_ways():
 	var dm := Mats.get_mat("darkmetal"); var gp := Mats.get_mat("gpaint"); var st := Mats.get_mat("steel")
 	# 1. floor vent from the yard into the barracks, behind a grille you have to pry off
 	var g := Node3D.new(); g.position = Vector3(14, .48, 8.20); world.add_child(g); var body := _col(g, Vector3(.95, .94, .06))
 	for k in 8: var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(.90, .035, .05); b.mesh = bm; b.material_override = st; b.position.y = -.385 + k * .11; b.rotation.x = .6; g.add_child(b)
 	for e in [[-.46, 0, .05, .94], [.46, 0, .05, .94], [0, .46, .95, .05], [0, -.46, .95, .05]]: var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(e[2], e[3], .05); b.mesh = bm; b.material_override = dm; b.position = Vector3(e[0], e[1], 0); g.add_child(b)
-	grille = add_inter(Vector3(14, .5, 8.3), 1.5, "Pry off the grille", func(it):
-		it.on = false; body.queue_free(); G.player.lock = 1.0; G.sfx("lever", g.position, -2, .7); G.noise(g.position, 7.0, "coin", G.player); G.player.pose.jolt(Vector3(-.12, 0, 0))
+	grille = add_inter(Vector3(14, .5, 8.3), 1.5, "Pry off the grille  (loud: wait for thunder)", func(it):
+		it.on = false; body.queue_free(); G.player.lock = 1.6; G.sfx("lever", g.position, 3, .6); G.sfx("struggle", g.position, -8, .6); ring(g.position, 14.0); G.noise(g.position, 14.0, "coin", G.player); _pried(g.position); G.player.pose.jolt(Vector3(-.12, 0, 0))
 		var t := create_tween(); t.tween_property(g, "position", Vector3(15.1, .06, 8.75), .45).set_delay(.35); t.parallel().tween_property(g, "rotation", Vector3(-PI / 2, .4, 0), .45).set_delay(.35); G.toast.emit("[X]  Crawl through"))
 	label("AIR INTAKE", Vector3(14, 1.12, 8.17), 0, .0010)
 	# 2. a floor duct along the server hall wall: from the stores, past the patrol, to the far end
@@ -314,6 +325,11 @@ func tracer(a: Vector3, e: Vector3, hit: bool):
 	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(.012, .012, L); mi.mesh = bm; var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_color = Color(1, .75, .4, .55); mi.material_override = m; mi.cast_shadow = 0; world.add_child(mi); mi.global_position = (a + to) / 2
 	if absf(d.y) < .99: mi.look_at(to)
 	var t := create_tween(); t.tween_property(m, "albedo_color:a", 0.0, .09); t.finished.connect(mi.queue_free)
+func ring(p: Vector3, r: float, c := Color(1, .66, .26), secs := .9):
+	var q := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(r, r) * 2; q.mesh = pm; var m := ShaderMaterial.new(); m.shader = load("res://shaders/ring.gdshader"); m.set_shader_parameter("col", c); q.material_override = m; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.position = Vector3(p.x, floorf(p.y * 2 + .25) / 2 + .06, p.z); add_child(q)
+	var t := q.create_tween(); t.tween_method(func(k): m.set_shader_parameter("k", k), 0.0, 1.0, secs).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); t.parallel().tween_method(func(k): m.set_shader_parameter("a", k), 1.0, 0.0, secs + .5).set_ease(Tween.EASE_IN); t.tween_callback(q.queue_free)
+func spark(p: Vector3, n: Vector3):
+	var o := OmniLight3D.new(); o.position = p + n * .1; o.light_color = Color(1, .75, .4); o.omni_range = 1.8; o.light_energy = 2.5; add_child(o); o.create_tween().tween_property(o, "light_energy", 0.0, .14).finished.connect(o.queue_free)
 ## Set dressing: windows, pipework, ducts, clutter
 func cabinet(x: float, z: float, r: float):
 	var c := box(Vector3(x, .7, z), Vector3(.5, 1.34, .6), Mats.get_mat("gpaint"), true, 1, r)
@@ -365,7 +381,7 @@ func _dress():
 	cable(Vector3(-4.2, 5.5, 43.5), Vector3(-15.5, 5.5, 24.5), 1.0); cable(Vector3(-15.5, 5.5, 24.5), Vector3(-3.5, 5.5, 12), .8); cable(Vector3(-3.5, 5.5, 12), Vector3(-6, 4.4, 8), .2); cable(Vector3(9.5, 5.5, 41), Vector3(7.8, 5.5, 27), .8); cable(Vector3(7.8, 5.5, 27), Vector3(-3.5, 5.5, 12), 1.0); cable(Vector3(27, 5.5, 25), Vector3(22, 5.5, 5), .9); cable(Vector3(22, 5.5, 5), Vector3(18, 4.3, 2), .15)
 
 func _courtyard():
-	slab(-20, 20, -57.2, -22, -.25, 3, m_conc); var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/water.gdshader"); wm.set_shader_parameter("noise", noise_tex); wm.set_shader_parameter("alpha", .80); wm.set_shader_parameter("deep", Color(.10, .13, .14) if not Lite.on() else Color(.055, .070, .075)); if Lite.on(): wm.set_shader_parameter("alpha", .90)
+	slab(-20, 20, -57.2, -22, -.25, 3, m_conc); var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/water.gdshader"); wm.set_shader_parameter("noise", noise_tex); wm.set_shader_parameter("alpha", .80); wm.set_shader_parameter("deep", Color(.07, .10, .11) if not Lite.on() else Color(.045, .062, .068)); if Lite.on(): wm.set_shader_parameter("alpha", .90)
 	box(Vector3(0, -.14, -39.6), Vector3(40, .02, 35), wm, false)
 	wall(1, -20, -57.2, -21.8, -.3, 3.4, m_wall, [], .5); wall(1, 20, -57.2, -21.8, -.3, 3.4, m_wall, [], .5); wall(0, -57.2, -20, -4.6, -.3, 3.0, m_wall, [], .5); wall(0, -57.2, 4.6, 20, -.3, 3.0, m_wall, [], .5)
 	for s in [[-4, -22.4, -4, -25.5], [-5, -26.2, -9.5, -28.8], [-11, -29.6, -13.6, -34], [-14, -35.4, -13.6, -41], [-12.8, -42.6, -9.5, -47], [-8, -48.2, -3.6, -51.8], [-2.4, -52.8, -.6, -57]]:
@@ -373,7 +389,7 @@ func _courtyard():
 		for k in int(v.length() / .26): var bp := MeshInstance3D.new(); var bb := BoxMesh.new(); bb.size = Vector3(.235, .05, 1.3 + randf() * .12); bp.mesh = bb; bp.material_override = m_wood; bp.position = Vector3(-v.length() / 2 + .13 + k * .26, .09, randf_range(-.04, .04)); bp.rotation.y = randf_range(-.03, .03); base.add_child(bp)
 		for q in [-.45, .45]: var jb := MeshInstance3D.new(); var jm := BoxMesh.new(); jm.size = Vector3(v.length(), .12, .12); jb.mesh = jm; jb.material_override = m_wood; jb.position = Vector3(0, 0, q); base.add_child(jb)
 	var g := put("generator", Vector3(13, -.22, -36), PI / 2); generator_pos = g.position; slab(10.8, 15, -38.5, -33.5, -.03, .25, m_conc); G.loop3d("generator", g, 2, 24, 4.5); var go := OmniLight3D.new(); go.position = Vector3(11.8, 2.2, -36); go.omni_range = 7; go.light_color = Color(1, .55, .2); go.light_energy = 1.6; world.add_child(go)
-	put("container", Vector3(-16.6, -.25, -47), PI / 2); put("boat", Vector3(15, -.2, -49), .7); put("spool", Vector3(4, -.25, -27)); put("crate", Vector3(6, -.25, -43)); put("crate", Vector3(7.1, -.25, -43.3), .4); put("drum", Vector3(-3, -.25, -34)); put("drum", Vector3(-2.3, -.25, -34.5)); put("barrier", Vector3(-6, -.25, -39), .9); put("barrier", Vector3(3.5, -.25, -51), .2)
+	put("container", Vector3(-16.6, -.25, -47), PI / 2); put("boat", Vector3(15, -.2, -47), .7); put("spool", Vector3(4, -.25, -27)); put("crate", Vector3(6, -.25, -43)); put("crate", Vector3(7.1, -.25, -43.3), .4); put("drum", Vector3(-3, -.25, -34)); put("drum", Vector3(-2.3, -.25, -34.5)); put("barrier", Vector3(-6, -.25, -39), .9); put("barrier", Vector3(3.5, -.25, -51), .2)
 	lamp(-17.5, -26, 1.4); lamp(17.5, -44, -1.6); lamp(-17.5, -53, 1.1)
 	# hanging cargo over the middle
 	box(Vector3(2, 4.6, -36.5), Vector3(.3, 9.8, .3), Mats.get_mat("ypaint")); box(Vector3(0, 9.4, -36.5), Vector3(6.5, .35, .35), Mats.get_mat("ypaint"), false); hook = Node3D.new(); hook.position = Vector3(-1.6, 7.6, -36.5); add_child(hook); var hk := prop("hook"); hook.add_child(hk); hk.position.y = .5; var cr := prop("crate"); cr.scale = Vector3.ONE * 1.9; hook.add_child(cr); cr.position.y = -2.0
@@ -404,8 +420,13 @@ func _lighthouse():
 		var n: String = choir.mesh.surface_get_material(i).resource_name
 		if n == "amber": choir.set_surface_override_material(i, glows.amber)
 		if n == "redlamp": choir.set_surface_override_material(i, glows.slot)
-	for k in 5: var a := k * TAU / 5 + .3; var o := SpotLight3D.new(); world.add_child(o); o.position = C + Vector3(cos(a) * 3.8, 4.6, sin(a) * 3.8); o.look_at(C + Vector3(0, 1.6, 0)); o.spot_range = 8; o.spot_angle = 26; o.light_energy = 3.2; o.light_color = Color(1, .72, .42); o.shadow_enabled = k < 2; o.light_volumetric_fog_energy = 3; fixtures.append(o)
+	for k in (2 if Lite.on() else 5): var a := k * TAU / 5 + (.3 if not Lite.on() else 1.0); var o := SpotLight3D.new(); world.add_child(o); o.position = C + Vector3(cos(a) * 3.8, 4.6, sin(a) * 3.8); o.look_at(C + Vector3(0, 1.6, 0)); o.spot_range = 8; o.spot_angle = 26; o.light_energy = 3.2; o.light_color = Color(1, .72, .42); o.shadow_enabled = k < 2; o.light_volumetric_fog_energy = 3; fixtures.append(o)
 	for a in [.6, 1.0, 2.2, 2.6]: put("rack", C + Vector3(cos(a) * 5.0, .03, -sin(a) * 5.0), -a + PI / 2 + PI, true)
+	for q in [[Vector3(0, 4.3, 3.4), 9.0, 2.6, Color(1, .62, .34)], [Vector3(0, 1.9, -4.0), 3.4, 1.3, Color(1, .20, .10)], [Vector3(3.2, 2.4, 2.1), 2.6, 1.3, Color(1, .84, .62)], [Vector3(-3.6, 1.7, .6), 4.2, .9, Color(.45, .85, 1)]] + ([[Vector3(-1.2, 2.7, 5.0), 4.6, 2.4, Color(.50, .66, 1)]] if Lite.on() else []): var o := OmniLight3D.new(); o.position = C + q[0]; o.omni_range = q[1]; o.light_energy = q[2]; o.light_color = q[3]; o.light_specular = .4; o.shadow_enabled = false; world.add_child(o); room.append(o)
+	# the two answers: a cable behind it, a microphone in front
+	var dk := Mats.get_mat("darkmetal"); box(C + Vector3(0, .55, -4.7), Vector3(1.1, 1.1, .5), dk); box(C + Vector3(0, .62, -4.43), Vector3(.8, .7, .03), m_metal, false); label("MAIN FEED", C + Vector3(0, .92, -4.40), 0, .0016)
+	for i in 9: var t := i / 8.0; var cb := box(C + Vector3(sin(t * 5) * .16, .10 + .28 * absf(cos(t * PI)), lerpf(-4.35, -1.0, t)), Vector3(.15, .15, .47), Mats.get_mat("rubber"), false); cb.rotation = Vector3(-.25 * sin(t * PI * 2), cos(t * 5) * .22, 0)
+	box(C + Vector3(3.3, .02, 1.5), Vector3(.42, .04, .42), dk, false); box(C + Vector3(3.3, .72, 1.5), Vector3(.03, 1.4, .03), Mats.get_mat("steel"), false); var hd := MeshInstance3D.new(); var hc := CapsuleMesh.new(); hc.radius = .048; hc.height = .17; hd.mesh = hc; hd.material_override = Mats.get_mat("steel"); hd.position = C + Vector3(3.26, 1.48, 1.44); hd.rotation = Vector3(0, 0, .5); world.add_child(hd)
 	put("desk", C + Vector3(-4.2, .03, 1.4), PI / 2); put("crt", C + Vector3(-4.2, .79, 1.2), PI / 2, false)
 	beacon = Node3D.new(); beacon.position = C + Vector3(0, 23.4, 0); add_child(beacon)
 	for s in [0.0, PI]: var b := SpotLight3D.new(); b.rotation = Vector3(-.10, s, 0); b.spot_range = 150; b.spot_angle = 5.5; b.light_energy = 60; b.light_color = Color(1, .93, .78); b.light_volumetric_fog_energy = 9; b.shadow_enabled = false; beacon.add_child(b)
@@ -418,6 +439,7 @@ func _lighthouse():
 		st.index(); st.generate_normals(); var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = bm; mi.rotation.y = s * PI; mi.cast_shadow = 0; beacon.add_child(mi)
 
 func _bake():
+	_feeds()   # before the walking map, so paths go round them
 	var nm := NavigationMesh.new(); nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS; nm.geometry_collision_mask = 3; nm.cell_size = .2; nm.cell_height = .1; nm.agent_radius = .4; nm.agent_height = 1.8; nm.agent_max_climb = .3; nm.agent_max_slope = 40; nm.filter_baking_aabb = AABB(Vector3(-31, -1.6, -72), Vector3(62, 3.6, 143)); nm.region_min_size = 8
 	NavigationServer3D.map_set_cell_size(get_world_3d().navigation_map, .2); NavigationServer3D.map_set_cell_height(get_world_3d().navigation_map, .1); nav.navigation_mesh = nm; nav.bake_navigation_mesh(false)
 
@@ -427,14 +449,113 @@ func door(p: Vector3, axis: int, locked := false) -> Dictionary:
 	var lm := Mats.glow(Color(1, .1, .05) if locked else Color(.2, 1, .45), 3).duplicate(); for s in [-1, 1]: var l := MeshInstance3D.new(); var lb := BoxMesh.new(); lb.size = Vector3(.5, .03, .02) if axis == 0 else Vector3(.02, .03, .5); l.mesh = lb; l.material_override = lm; l.position = Vector3(0, .5, s * .055) if axis == 0 else Vector3(s * .055, .5, 0); b.add_child(l)
 	var d := {"b": b, "p": p, "dir": Vector3(1.62, 0, 0) if axis == 0 else Vector3(0, 0, 1.62), "locked": locked, "k": 0.0, "hold": 0.0, "lamp": lm, "was": false}; doors.append(d); return d
 func _doors_init():
-	voice_door = door(Vector3(0, 1.26, 8), 0, true); door(Vector3(-4, 1.26, -22), 0); door(Vector3(0, 1.26, -4), 0); door(Vector3(12, 1.26, -4), 0); door(Vector3(-6, 1.26, 3), 1); door(Vector3(6, 1.26, 3), 1); door(Vector3(6, 1.26, -14), 1)
+	_gate(); voice_door = door(Vector3(0, 1.26, 8), 0, true); door(Vector3(-4, 1.26, -22), 0); door(Vector3(0, 1.26, -4), 0); door(Vector3(12, 1.26, -4), 0); door(Vector3(-6, 1.26, 3), 1); door(Vector3(6, 1.26, 3), 1); door(Vector3(6, 1.26, -14), 1)
 	if G.checkpoint >= 2: voice_door.locked = false
+## the tower is sealed until its three power feeds are cut. Each cut is loud: use the generator, the thunder, or a decoy.
+var real := false   # test bots walk through gates unless this is set
+const FEEDS := [Vector3(14.4, -.2, -39.6), Vector3(16.4, -.2, -54.6), Vector3(-18.6, -.2, -42.6)]
+var feed_n: Array = []; var tower := {"b": null, "k": 0.0, "lamps": []}
+func real_play() -> bool: return real or not G.player.bot
+func next_feed(p: Vector3):
+	if 0 not in G.feeds: return FEEDS[0]   # the first is a lesson: the generator covers it
+	var best = null
+	for i in 3: if i not in G.feeds and (best == null or p.distance_to(FEEDS[i]) < p.distance_to(best)): best = FEEDS[i]
+	return best
+func bits(p: Node3D, l: Array):
+	for q in l: var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = q[1]; mi.mesh = bm; mi.material_override = q[2]; mi.position = q[0]; p.add_child(mi)
+func _feeds():
+	var dm := Mats.get_mat("darkmetal"); var st := Mats.get_mat("steel"); var hz := Mats.plain(Color(.42, .24, .02), .75); var rb := Mats.get_mat("rubber")
+	for i in 3:
+		var n := Node3D.new(); n.position = FEEDS[i]; n.rotation.y = [0.0, 0.0, PI / 2][i]; world.add_child(n); var live := Node3D.new(); live.position = n.position; live.rotation = n.rotation; add_child(live);   # the box is merged with the scenery, what moves or changes colour is not
+		var lamp := Mats.glow(Color(1, .1, .05), 5).duplicate(); var o := OmniLight3D.new(); o.position = Vector3(0, 1.9, .5); o.omni_range = 5; o.light_color = Color(1, .16, .08); o.light_energy = 1.6; live.add_child(o)
+		bits(n, [[Vector3(0, .75, 0), Vector3(.78, 1.5, .42), dm], [Vector3(0, 1.0, .22), Vector3(.62, .72, .03), st], [Vector3(0, .42, .22), Vector3(.62, .16, .03), hz], [Vector3(0, 1.52, 0), Vector3(.86, .05, .5), dm]]); bits(live, [[Vector3(0, 1.62, 0), Vector3(.20, .24, .20), lamp]])
+		var h := Node3D.new(); h.position = Vector3(.18, 1.0, .25); live.add_child(h); bits(h, [[Vector3(0, .15, .05), Vector3(.05, .34, .05), hz], [Vector3(0, .32, .05), Vector3(.18, .06, .06), rb]])
+		for k in 7: var t := k / 6.0; var cb := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(.13, .13, .5); cb.mesh = bm; cb.material_override = rb; cb.position = Vector3(-.2 + sin(k * 1.3) * .08, .12 + .5 * (1 - t) * (1 - t), -.3 - k * .42); cb.rotation = Vector3(-.5 * (1 - t), sin(k * 2.1) * .2, 0); n.add_child(cb)
+		_col(n, Vector3(.8, 1.7, .5), 1, Vector3(0, .85, 0)); var f := {"o": o, "lamp": lamp, "h": h}; feed_n.append(f)
+		f["it"] = add_inter(FEEDS[i] + n.basis.z * .3 + Vector3.UP * 1.0, 1.8, ["Cut the feed  (the generator covers it)", "Cut the feed  (loud)", "Crank the feed down  (slow, clanks)"][i], func(_it): cut_feed(i)); if i in G.feeds: _feed_off(f)
+	var b := AnimatableBody3D.new(); b.sync_to_physics = false; b.collision_layer = 1; b.position = Vector3(0, 1.65, -57.72); add_child(b); tower.b = b
+	bits(b, [[Vector3.ZERO, Vector3(3.3, 3.3, .16), Mats.world("MetalPlates013", Color(.5, .52, .55), .5, .6, .4)], [Vector3(0, 0, .1), Vector3(.05, 3.3, .04), dm], [Vector3(0, -.9, .1), Vector3(3.3, .22, .03), hz]]); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(3.3, 3.3, .2); cs.shape = bs; b.add_child(cs)
+	for i in 3: var lm := Mats.glow(Color(1, .1, .05), 6).duplicate(); tower.lamps.append(lm); bits(self, [[Vector3(-.5 + i * .5, 3.95, -57.78), Vector3(.22, .22, .12), lm]])
+	if G.checkpoint >= 4: tower.k = 1.0
+func _feed_off(f): f.it.on = false; f.o.light_color = Color(.2, 1, .45); f.o.light_energy = .5; f.lamp.emission = Color(.2, 1, .45); f.h.rotation.x = 2.4
+func cut_feed(i: int):
+	var P = G.player; if i in G.feeds: return
+	var at: Vector3 = FEEDS[i] + Vector3.UP; var f: Dictionary = feed_n[i]
+	if i == 2: # a hand crank: four long seconds, and every turn clanks. Wait for thunder, or give it something else to listen to.
+		if crank.on: crank.on = false; return
+		crank.on = true; P.facing = atan2(FEEDS[i].x - P.global_position.x, FEEDS[i].z - P.global_position.z); P.model.rotation.y = P.facing; var tick := 0.0; var where: Vector3 = P.global_position
+		while crank.k < 1.0 and crank.on:
+			await get_tree().physics_frame
+			if not is_inside_tree() or P.dead: crank.on = false; return
+			var dt := get_physics_process_delta_time(); crank.k += dt / 4.0; G.stats["crank"] = crank.k; tick -= dt; f.h.rotation.x = crank.k * TAU * 3.0; P.pose.r_target = f.h.global_position; P.pose.r_w = 1.0
+			if tick <= 0: tick = .8; G.sfx("lever", at, 0, randf_range(.8, .95), 50); var cr: float = G.d(7.5, 9.0) if G.stats.get("cdeaths", 0) < 2 else G.d(5.0, 8.0); ring(FEEDS[i], cr, Color(1, .3, .15)); G.noise(FEEDS[i], cr, "crank", P); P.pose.jolt(Vector3(-.10, .05, 0)); Pad.rumble(.3, .1, .1)
+			if P.global_position.distance_to(where) > .45: crank.on = false   # step away to stop; the crank keeps its place
+		if not crank.on: return
+		crank.on = false
+	else:
+		P.lock = .9; P.pose.jolt(Vector3(-.2, 0, 0)); await get_tree().create_timer(.45).timeout
+		if not is_inside_tree() or P.dead: return
+	if i in G.feeds: return
+	G.feeds.append(i); _feed_off(f); G.sfx("lever", at, 6, .75, 70); G.sfx("powerdown", at, 2, 1.2, 60); P.shake = .22; Pad.rumble(.7, .7, .2); spark(at, Vector3.UP); var n: int = G.feeds.size(); var L = G.listener; var up: bool = is_instance_valid(L)
+	var busy: bool = i == 1 and up and L.global_position.distance_to(at) > 6.0; var cr2 := 5.0 if busy else 16.0   # drawn off first: the clever way is the quiet way
+	if i != 2 and n < 3: ring(FEEDS[i], cr2, Color(1, .3, .15)); G.noise(FEEDS[i], cr2, "crank", P)
+	var heard: bool = up and L.state == "hunt"
+	G.toast.emit("FEED CUT  %d / 3\n%s" % [n, "it heard that: crouch, and get clear" if heard else ("it is busy elsewhere" if busy else "nothing heard it")]); G.safe_pos = [3, P.global_position]; Store.save_run()
+	if n < 3:
+		await get_tree().create_timer(2.2).timeout
+		if is_inside_tree(): G.speak("pa%d" % n, tower.b, "", 6)
+	else: # the tower groans open, the Listener comes, and for the first time Marlow lies to you
+		G.sfx("powerdown", tower.b.global_position, 6, .7, 80); G.weather.masking = false; if G.weather.state == "thunder" or G.weather.t < 16: G.weather.state = "wait"; G.weather.t = 22
+		if up and real_play(): L.sentry()
+		var t := 0.0
+		while t < 9.0 and (t < 1.6 or up and is_instance_valid(L) and L.state == "sentry" and not L.sentry_ready): await get_tree().create_timer(.1).timeout; t += .1; if not is_inside_tree(): return
+		await get_tree().create_timer(1.3).timeout
+		if is_inside_tree() and not P.dead: G.radio("lie", false, true)
+var crank := {"on": false, "k": G.stats.get("crank", 0.0)}   # the crank remembers, even through a rewind
+## the yard gate: opens for any voice it has heard on duty
+var gate := {"b": null, "k": 0.0, "open": false, "lamp": null}
+func _gate():
+	var b := AnimatableBody3D.new(); b.sync_to_physics = false; b.collision_layer = 2; b.position = Vector3(0, 0, 46); add_child(b); gate.b = b; gate.open = G.checkpoint > 0; gate.k = 1.0 if gate.open else 0.0
+	var fm := ShaderMaterial.new(); fm.shader = load("res://shaders/fence.gdshader"); var st := Mats.get_mat("steel"); var parts := [[Vector3(0, 1.3, 0), Vector3(5.9, 2.5, .02), fm]]
+	for x in [-2.95, -1.0, 1.0, 2.95]: parts.append([Vector3(x, 1.3, 0), Vector3(.07, 2.6, .07), st])
+	for y in [.08, 2.58]: parts.append([Vector3(0, y, 0), Vector3(5.95, .07, .07), st])
+	for q in parts: var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = q[1]; mi.mesh = bm; mi.material_override = q[2]; mi.position = q[0]; mi.cast_shadow = 0 if q[2] == fm else 1; b.add_child(mi)
+	var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(5.95, 3.6, .14); cs.shape = bs; cs.position.y = 1.7; b.add_child(cs)
+	var post := Node3D.new(); post.position = Vector3(2.55, 0, 46.55); add_child(post)
+	gate.lamp = Mats.glow(Color(1, .1, .05), 4).duplicate()
+	for q in [[Vector3(0, .65, 0), Vector3(.12, 1.3, .12), st], [Vector3(0, 1.42, 0), Vector3(.34, .44, .16), Mats.get_mat("darkmetal")], [Vector3(0, 1.58, .085), Vector3(.24, .035, .02), gate.lamp], [Vector3(0, 1.36, .085), Vector3(.2, .2, .02), st]]: var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = q[1]; mi.mesh = bm; mi.material_override = q[2]; mi.position = q[0]; post.add_child(mi)
+	var o := OmniLight3D.new(); o.position = Vector3(0, 1.6, .4); o.omni_range = 3.2; o.light_energy = 1.1; o.light_color = Color(1, .15, .08); post.add_child(o); gate["o"] = o
+	_mark(post, "SPEAK", Vector3(0, 1.72, .09), 0, .0012)
+## the door has opinions about the wrong voice
+const WRONG := {"snore": "The door is not impressed.", "whistle": "The door is not a dog.", "chat": "The door does not care for gossip.", "come": "The door cannot come here. It is a door.", "clear": "Good to know. Still locked.", "hum": "The door hums along. It stays shut."}
+func door_wrong(p: Vector3, kind: String, d: float):
+	if not voice_door.locked or not G.power or p.distance_to(voice_door.p) > 6: return
+	await get_tree().create_timer(d + .2).timeout
+	if is_inside_tree(): G.speak("door_no", voice_door.b, "", 2); G.toast.emit(WRONG.get(kind, "Voice not recognised."))
+func gate_hear(p: Vector3, d: float):
+	if gate.open or p.distance_to(Vector3(1, 0, 46)) > 8: return
+	await get_tree().create_timer(d + .2).timeout
+	if is_inside_tree() and not gate.open: gate_open(); G.toast.emit("THE GATE BELIEVES YOU"); G.sfx("ui_ok", Vector3(2.5, 1.5, 46), 4); G.radio("m_gate")
+func gate_open(): gate.open = true; G.sfx("door", Vector3(0, 1, 46), 0, .7)
 func voice_door_open(): voice_door.hold = 6.0; G.speak("door_ok", voice_door.b, "", 2)
 func voice_door_hear(p: Vector3, d: float):
 	if p.distance_to(voice_door.p) > 6: return
 	await get_tree().create_timer(d + .2).timeout
 	if is_inside_tree(): voice_door.locked = false; voice_door_open(); G.toast.emit("The door believes you.")
+## the tower door grinds, but does not open until the lie has been told and answered
+var _heldt := 0.0
+func _held(dt: float) -> bool:
+	if not real_play() or G.feeds.size() < 3 or G.checkpoint > 3 or not is_instance_valid(G.listener) or not G.listener.active: return false
+	_heldt += dt; return _heldt < 25.0 and (G.listener.state == "sentry" or not G.said.has("lie"))
 func _physics_process(dt):
+	if is_instance_valid(gate.b):
+		if not gate.open and (G.player.bot and not real or G.guards.any(func(g): return g.state in ["alert", "search"] and absf(g.global_position.x) < 3.2 and absf(g.global_position.z - 46) < 2.0)): gate_open()
+		gate.k = move_toward(gate.k, 1.0 if gate.open else 0.0, dt * .55); gate.b.position.x = -5.75 * smoothstep(0, 1, gate.k); var gc := Color(.2, 1, .45) if gate.open else Color(1, .12, .06); gate.lamp.emission = gc; gate.o.light_color = gc
+	if is_instance_valid(tower.b):
+		var shut: bool = G.feeds.size() < 3 and not (G.player.bot and not real) or get_parent().choir_t; var held := _held(dt)
+		if (tower.k > 0.0 and tower.k < 1.0) == false and (tower.k < .5) != shut: G.sfx("door", tower.b.global_position, 4, .55, 60)
+		tower.k = move_toward(tower.k, 0.0 if shut else (.10 if held and tower.k <= .10 else 1.0), dt * .5); tower.b.position.y = 1.65 + 3.1 * smoothstep(0, 1, tower.k)
+		for i in 3: tower.lamps[i].emission = Color(.2, 1, .45) if i < G.feeds.size() else Color(1, .1, .05)
 	for d in doors:
 		var near := false; var q: Vector3 = d.p - Vector3.UP * 1.2
 		if is_instance_valid(G.player) and (not d.locked or not G.power or G.player.global_position.z < d.p.z): near = G.player.global_position.distance_to(q) < 1.9
@@ -448,14 +569,16 @@ func _physics_process(dt):
 		power_t -= dt
 		if power_t <= 0: set_power(true)
 	if beacon: beacon.rotation.y += dt * .42
+	scn.tick(dt)
 	var vc := get_viewport().get_camera_3d()
 	if vc: fill.light_energy = move_toward(fill.light_energy, .02 if indoors(vc.global_position) else .13, dt * .5)
-	if is_instance_valid(G.weather): sky.set_shader_parameter("flash", G.weather.flash); env.ambient_light_energy = move_toward(env.ambient_light_energy, (lite.ambient(vc.global_position) if lite and vc else .34) + G.weather.flash * .5 + (.9 if not G.power and vc and indoors(vc.global_position) else 0.0), dt * 6)
+	if is_instance_valid(G.weather): sky.set_shader_parameter("flash", G.weather.flash); env.ambient_light_energy = move_toward(env.ambient_light_energy, (lite.ambient(vc.global_position) if lite and vc else .42) + G.weather.flash * .5 + (.9 if not G.power and vc and indoors(vc.global_position) else 0.0), dt * 6)
 
 func set_power(on: bool):
 	if G.power == on: return
 	G.power = on; G.sfx("powerup" if on else "powerdown", null, 0); G.sfx("lever", breaker_pos + Vector3.UP, 2)
 	for l in G.lights: if l.power and l.on: _show(l, on)
+	scn.power(on)
 	if on: G.toast.emit("Power restored"); return
 	power_t = 75; G.toast.emit("BLACKOUT\nlocks, lights and cameras are dead")
 	var c: Array = G.guards.filter(func(g): return g.can_task() and g.zone == "yard" and g.rank != "serg"); c.sort_custom(func(a, b): return a.global_position.distance_to(breaker_pos) < b.global_position.distance_to(breaker_pos))
@@ -464,6 +587,7 @@ func set_power(on: bool):
 func _show(l: Dictionary, on: bool):
 	l.node.visible = on
 	if l.has("fill"): l.fill.visible = on
+	if l.has("wet"): l.wet.visible = on
 	if l.get("glass") != null:
 		var g: MeshInstance3D = l.glass[0]
 		if l.glass[1] == "m": g.material_override.emission_energy_multiplier = 4.0 if on else 0.0
