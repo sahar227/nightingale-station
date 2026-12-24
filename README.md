@@ -45,12 +45,15 @@ The minimap turns with you. Cones show how far each guard can really see you rig
 ## How guards behave
 - Lower is harder to see: crouching hides you behind barriers and partitions, crawling fits where guards cannot follow.
 - **Hold-ups**: aim the pistol at an unaware guard's back from close range. Keep him covered, step in, and press E to shake him down; press E again to put him to sleep. Look away too long and he fights back.
+- A **dart** only puts a guard to sleep for about a minute. Hide him in a locker or the water and he stays gone; a takedown from behind lasts all night.
 - A guard who spots you must **call it in** first. Dart him or take him down before the countdown ends, or break his line of sight, and nobody else hears about it.
 - On Normal, wet boots leave **prints** on dry floors, and guards follow them. Wipe your boots on a mat.
 - Walls muffle sound. In a fight one guard pins you while the others flank. Below 40 health you limp.
 
 ## Spoilers: ways through
 - **The yard gate**: play it any guard's voice. The pier guard's key opens it as well, and so does going round: the cut in the fence or the drain.
+- **The server hall**: two men stand in front of the way out. The switchboard sends a stolen voice into the room beside them, and whose voice it is matters: the sergeant's order moves both (his password moves nobody), the lullaby makes them run, their own chatter turns them to the wall, anyone else's draws one, and a second, different voice then draws the other for a while. When they have gone, Pell wakes up thirsty and stands in the way out: be his drinks machine, lure him, knock him out, or wait until he gives up. The same tape twice brings one of them to you. A coin, a dart or the sergeant's order through Parrot also works. An alarm seals the door.
+- **The yard speakers** by the generator call the Listener to the far side of the courtyard: for a moment with most voices, for a long while with its own lullaby. Repeat a voice, and it comes for the box you played it from.
 - **The tower** is sealed until you cut three power feeds in the courtyard. Each cut is loud: the one by the generator is covered by its noise, the others need thunder or a decoy. Then do not do what you are told.
 - **Crawl spaces**: a cut in the dock fence (west side), three containers raised on timber, the air intake by the barracks window, a floor duct from the stores past the server hall patrol, and one from the barracks to the comms room.
 - **Front door**: record the sergeant's passphrase at the door, then play it to the voice lock.

@@ -37,7 +37,15 @@ func _col(p: Node3D, s: Vector3, layer := 1, off := Vector3.ZERO) -> StaticBody3
 func put(n: String, p: Vector3, rot := 0.0, solid := true, sc := 1.0) -> MeshInstance3D:
 	var c := prop(n); c.set_meta("prop", n); c.position = p; c.rotation.y = rot; c.scale = Vector3.ONE * sc; world.add_child(c)
 	if solid: var a := c.mesh.get_aabb(); _col(c, a.size, 1, a.get_center())
+	if n == "rack": _rack_sides(c)
 	return c
+## side panels, vents, a service tag and a run of cable: the parts of a rack you crouch behind
+func _rack_sides(c: MeshInstance3D):
+	var a := c.mesh.get_aabb(); var m := Mats.paint(Color(.20, .25, .27), .18, .5, 0.0); var dk := Mats.get_mat("black"); var o := a.get_center(); var h := a.size.y; var w := a.size.z
+	for s in [-1.0, 1.0]:
+		var x: float = o.x + s * (a.size.x / 2 + .006); var l := [[Vector3(x, o.y, o.z), Vector3(.012, h * .94, w * .90), m], [Vector3(x + s * .006, a.position.y + h * .14, o.z), Vector3(.012, .03, w * .8), Mats.get_mat("steel")], [Vector3(x + s * .008, a.position.y + h * .62, o.z + w * .28), Vector3(.006, .11, .16), Mats.plain(Color(.52, .40, .10), .8)]]
+		for k in 5: l.append([Vector3(x + s * .008, a.position.y + h * (.74 + .035 * k), o.z), Vector3(.008, .022, w * .6), dk])
+		l.append([Vector3(x + s * .02, o.y - h * .08, o.z - w * .34), Vector3(.035, h * .78, .05), Mats.get_mat("rubber")]); bits(c, l)
 func slab(x0: float, x1: float, z0: float, z1: float, top: float, th: float, m: Material) -> MeshInstance3D: return box(Vector3((x0 + x1) / 2, top - th / 2, (z0 + z1) / 2), Vector3(x1 - x0, th, z1 - z0), m)
 ## wall along x (axis 0) or z (axis 1), with openings [centre, width, height]
 func wall(axis: int, at: float, a: float, b: float, y0: float, y1: float, m: Material, ops := [], t := .3):
@@ -61,14 +69,14 @@ func fence(a: Vector2, b: Vector2):
 func label(t: String, p: Vector3, rot := 0.0, size := .004, c := Color(.9, .85, .7)):
 	var l := Label3D.new(); l.text = t; l.font_size = 96; l.pixel_size = size; l.position = p; l.rotation.y = rot; l.modulate = c; l.outline_size = 0; l.shaded = true; l.double_sided = false; world.add_child(l)
 func light(p: Vector3, rng: float, en: float, col: Color, ang: float, power := true, shadow := true, fog := 1.0) -> Dictionary:
-	var s := SpotLight3D.new(); s.position = p; s.rotation.x = -PI / 2; s.spot_range = rng; s.spot_angle = ang; s.light_energy = en; s.light_color = col; s.shadow_enabled = shadow; s.shadow_bias = .04; s.light_volumetric_fog_energy = fog; s.spot_attenuation = .8; s.distance_fade_enabled = true; s.distance_fade_begin = 48; s.distance_fade_length = 10; s.distance_fade_shadow = 40; world.add_child(s)
+	var s := SpotLight3D.new(); s.position = p; s.rotation.x = -PI / 2; s.spot_range = rng; s.spot_angle = ang; s.light_energy = en; s.light_color = col; s.shadow_enabled = shadow; s.shadow_bias = .04; s.light_volumetric_fog_energy = fog; s.spot_attenuation = .8; s.light_specular = .4; s.distance_fade_enabled = true; s.distance_fade_begin = 48; s.distance_fade_length = 10; s.distance_fade_shadow = 40; world.add_child(s)
 	var e := {"node": s, "pos": p + Vector3.DOWN * .15, "shoot": p, "range": rng, "energy": 1.25, "dir": Vector3.DOWN, "cos": cos(deg_to_rad(ang)), "on": true, "power": power, "glass": null}; G.lights.append(e); return e
 func lamp(x: float, z: float, rot: float):
 	var c := put("lamppost", Vector3(x, 0, z), rot, false); _col(c, Vector3(.2, 5.5, .2), 1, Vector3(0, 2.75, 0)); var h := Vector3(x, 5.68, z) + Vector3(sin(rot), 0, cos(rot)) * 1.15
 	var l := light(h, 14, 22, Color(1, .72, .40), 58, true, true, 1.6); l.shoot = h + Vector3.UP * .1; l.glass = [c, "lamp"]; streak(l, h, Color(1, .70, .38), .5, -.13 if z < -22 else 0.0)
 ## wet reflection that belongs to a lamp: shares its fate when shot out or in a blackout
 func streak(l: Dictionary, h: Vector3, c: Color, s: float, ground := 0.0, wide := .55):
-	var q := MeshInstance3D.new(); var qm := QuadMesh.new(); q.mesh = qm; q.set_meta("fx", true); var m := ShaderMaterial.new(); m.shader = load("res://shaders/streak.gdshader"); m.set_shader_parameter("noise", noise_tex); m.set_shader_parameter("col", c); m.set_shader_parameter("strength", s * (1.0 if Lite.on() else .55)); m.set_shader_parameter("high", h.y - ground); m.set_shader_parameter("ground", ground); m.set_shader_parameter("wide", wide)
+	var q := MeshInstance3D.new(); var qm := QuadMesh.new(); q.mesh = qm; q.set_meta("fx", true); var m := ShaderMaterial.new(); m.shader = load("res://shaders/streak.gdshader"); m.set_shader_parameter("noise", noise_tex); m.set_shader_parameter("col", c); m.set_shader_parameter("strength", s * (.8 if Lite.on() else .42)); m.set_shader_parameter("high", h.y - ground); m.set_shader_parameter("ground", ground); m.set_shader_parameter("wide", wide)
 	q.material_override = m; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.custom_aabb = AABB(Vector3(-40, -8, -40), Vector3(80, 10, 80)); q.position = h; add_child(q)
 	if not l.is_empty(): l["wet"] = q
 func ceil_light(x: float, z: float, col := Color(.80, .95, 1), en := 4.0, rot := 0.0):
@@ -122,8 +130,8 @@ func vendors() -> Array:
 var fill: DirectionalLight3D
 func _environment():
 	var we := WorldEnvironment.new(); env = Environment.new(); we.environment = env; add_child(we); var s := Sky.new(); sky = ShaderMaterial.new(); sky.shader = load("res://shaders/sky.gdshader"); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_128; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
-	env.background_mode = Environment.BG_SKY; env.sky = s; env.background_energy_multiplier = 1.0 if Lite.on() else .55; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(.42, .54, .70); env.ambient_light_energy = .42; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 2.3; env.glow_enabled = true; env.glow_intensity = .55; env.glow_bloom = .04; env.glow_hdr_threshold = 1.5; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.background_mode = Environment.BG_SKY; env.sky = s; env.background_energy_multiplier = 1.0 if Lite.on() else .55; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(.42, .54, .70); env.ambient_light_energy = .52; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 2.5; env.glow_enabled = true; env.glow_intensity = .55; env.glow_bloom = .04; env.glow_hdr_threshold = 1.5; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	if not Lite.on(): env.ssao_enabled = true; env.ssao_radius = 1.4; env.ssao_intensity = 2.2; env.ssr_enabled = true; env.ssr_max_steps = 48; env.ssr_fade_in = .1; env.ssr_fade_out = 2.0
 	env.volumetric_fog_enabled = not Lite.on(); env.volumetric_fog_density = .0095; env.volumetric_fog_albedo = Color(.62, .70, .82); env.volumetric_fog_length = 70; env.volumetric_fog_ambient_inject = .12; env.volumetric_fog_anisotropy = .45
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.10; env.adjustment_saturation = 1.04
@@ -182,7 +190,7 @@ func _yard():
 	for p in [[6, 49], [6.7, 49.3], [6.3, 49.9], [-15, 48], [-15.7, 48.2], [15, 55], [-6.4, 10], [27, 30], [27.4, 30.8], [-24.5, 36], [25.5, 12]]: put("drum", Vector3(p[0], 0, p[1]), p[0])
 	put("spool", Vector3(12, 0, 53)); put("spool", Vector3(-24, 0, 53)); put("boat", Vector3(-28, .1, 53.5), 1.2); put("barrier", Vector3(-5, 0, 53)); put("barrier", Vector3(4.5, 0, 54.5), .3); put("barrier", Vector3(-12, 0, 54), 1.4)
 	fence(Vector2(-31, 46), Vector2(-29.2, 46)); fence(Vector2(-26.4, 46), Vector2(-20.55, 46)); fence(Vector2(-19.45, 46), Vector2(-3, 46)); _fence_hole(-20, 46); fence(Vector2(3, 46), Vector2(18.9, 46)); fence(Vector2(25.1, 46), Vector2(30, 46))
-	label("NIGHTINGALE STATION\nNO TALKING AFTER DARK", Vector3(-6, 1.7, 46.06), 0, .0032)
+	box(Vector3(-6, 1.7, 46.03), Vector3(3.5, .95, .03), Mats.plain(Color(.035, .06, .065), .7), false); label("NIGHTINGALE STATION\nNO TALKING AFTER DARK", Vector3(-6, 1.7, 46.06), 0, .0032)
 	box(Vector3(-6, 1.7, 46.03), Vector3(3.1, 1.0, .03), Mats.get_mat("gpaint"), false)
 	for c in [[22, 46, 0, 1, 1], [23.5, 40.3, 90, 1, 0], [12.5, 31, 0, 2, 2], [18.5, 28, 90, 1, 3], [17, 21.6, 0, 1, 1], [11.5, 16, 90, 1, 5], [10, 9.45, 0, 1, 0], [-8, 39.5, 0, 2, 3], [-17, 38, 90, 1, 1], [-12, 31, 0, 1, 0], [-20, 27.5, 0, 2, 4], [-14, 20, 0, 1, 1], [-21.5, 15, 90, 2, 0], [-10, 13.5, 0, 1, 4], [4.5, 36, 90, 1, 5]]: container(c[0], c[1], c[2], c[3], c[4])
 	_low_yard()
@@ -190,9 +198,9 @@ func _yard():
 	lamp(-4.2, 43.5, 1.2); if G.easy: G.lights[-1].energy *= .55; G.lights[-1].node.light_energy *= .6
 	lamp(9.5, 41, -.4); lamp(7.8, 27, -1.6); lamp(-15.5, 24.5, .9); lamp(-3.5, 12, .6); lamp(27, 25, -1.6); lamp(-9, 56.5, PI * .95); lamp(22, 5, .3)
 	for x in [4.6, 5.75]:
-		var v := put("vending", Vector3(x, 0, 8.6)); real_vend.append({"node": v, "pos": v.position, "front": Vector3(0, 0, 1), "fake": false}); var o := OmniLight3D.new(); o.position = Vector3(x, 1.3, 9.5); o.omni_range = 3.5; o.light_energy = .9; o.light_color = Color(.85, .95, 1); world.add_child(o); G.loop3d("hum", v, -16, 9, 1.5)
+		var v := put("vending", Vector3(x, 0, 8.6)); real_vend.append({"node": v, "pos": v.position, "front": Vector3(0, 0, 1), "fake": false}); var o := OmniLight3D.new(); o.position = Vector3(x, 1.3, 9.5); o.omni_range = 3.5; o.light_energy = .9; o.light_specular = .15; o.light_color = Color(.85, .95, 1); world.add_child(o); G.loop3d("hum", v, -16, 9, 1.5)
 	locker(Vector3(-25.6, 0, 8), PI / 2); locker(Vector3(14.6, 0, 26), -PI / 2); locker(Vector3(27, 0, 35), -PI / 2); locker(Vector3(-2.6, 0, 48.0), 0.0)
-	ammo(Vector3(-20, 5.25, 27.5), 4); ammo(Vector3(25, .05, 9), 3)
+	ammo(Vector3(-20, 5.25, 27.5), 3); ammo(Vector3(25, .05, 9), 2)
 
 func _building():
 	var W = m_wall; var H := 4.3
@@ -205,7 +213,7 @@ func _building():
 	for r in [[-10, -14.05, 2.2, .12], [-10, -11.95, 2.2, .12], [-11.05, -13, .12, 2.2], [-8.95, -13, .12, 2.2]]: box(Vector3(r[0], H + .32, r[1]), Vector3(r[2], .24, r[3]), Mats.get_mat("darkmetal"))
 	var hatch := box(Vector3(-8.9, H + 1.2, -13), Vector3(.05, 1.7, 2.0), Mats.get_mat("glass"), false); hatch.rotation.z = -.35
 	put("dish", Vector3(10, H + .2, -12), 2.4); put("aircon", Vector3(3, H + .17, 2), .2); put("aircon", Vector3(-4, H + .17, -7), 1.6); put("aircon", Vector3(13, H + .17, 0)); tape_log(1, Vector3(3.2, H + 1.18, 2)); var bl := OmniLight3D.new(); bl.position = Vector3(-10, H - .5, -13); bl.omni_range = 5; bl.light_color = Color(.4, .8, 1); bl.light_energy = .6; world.add_child(bl)
-	label("SIGNALS BLOCK", Vector3(0, 3.35, 8.17), 0, .0045); label("VOICE LOCK\nSPEAK CLEARLY", Vector3(1.55, 1.72, 8.17), 0, .0011, Color(.5, 1, .7)); put("breaker", Vector3(1.55, 1.3, 8.2), 0, false, .45)
+	label("SIGNALS BLOCK", Vector3(0, 3.35, 8.22), 0, .0045); label("VOICE LOCK\nSAY WHO YOU ARE", Vector3(1.55, 1.72, 8.23), 0, .0011, Color(.5, 1, .7)); put("breaker", Vector3(1.55, 1.3, 8.2), 0, false, .45)
 	# lights
 	ceil_light(0, 2, Color(1, .9, .72)); ceil_light(-12, 3, Color(.80, .95, 1), 2.6); ceil_light(12, 5.5, Color(1, .72, .45), 1.6); ceil_light(12.5, -.6, Color(1, .70, .42), 1.5); ceil_light(-13, -8.5, Color(.55, .85, 1), 3.4, PI / 2); ceil_light(-1, -8.5, Color(.55, .85, 1), 3.4, PI / 2); ceil_light(-4, -18.5, Color(.55, .85, 1), 3.4); ceil_light(12, -13, Color(1, .88, .7))
 	var fr := light(Vector3(0, 3.6, 8.75), 7, 5, Color(.85, .95, 1), 60, true, true, 1.5)
@@ -218,12 +226,14 @@ func _building():
 	put("crate", Vector3(-8.1, .95, 6.6), .3); put("drum", Vector3(-11.5, .03, 7)); put("drum", Vector3(-12.2, .03, 7.1)); put("spool", Vector3(-12, .03, -2.7)); locker(Vector3(-7.2, .03, .2), -PI / 2); ammo(Vector3(-9.3, .98, 6.7), 3)
 	# barracks
 	put("bunk", Vector3(16.8, .03, 5.8)); put("bunk", Vector3(16.8, .03, 1.6)); put("bunk", Vector3(7.3, .03, 6.4)); locker(Vector3(14.6, .03, -3.6), 0.0); locker(Vector3(9.4, .03, -3.6), 0.0); put("desk", Vector3(11.5, .03, 7.2), PI); tape_log(2, Vector3(11.3, .80, 7.2))
+	_barracks()
 	# server hall
 	for x in [-15.2, -12.6, -7.4, -4.8, 1.4, 3.9]:
 		for k in 4:
 			if x > 0 and k == 0: continue
 			put("rack", Vector3(x, .03, -7.6 - k * .66 - (3.4 if k > 1 else 0.0)), PI / 2 if int(x * 10) % 4 == 0 else -PI / 2)
 	for k in 3: put("rack", Vector3(-10.4 + k * .64, .03, -13), 0)
+	var s2 := OmniLight3D.new(); s2.position = Vector3(-1.6, 1.7, -10.5); s2.omni_range = 8; s2.light_color = Color(.30, .72, .95); s2.light_energy = .8; s2.light_specular = .15; world.add_child(s2)
 	var sh := OmniLight3D.new(); sh.position = Vector3(-8, 1.2, -11); sh.omni_range = 9; sh.light_color = Color(.2, .8, 1); sh.light_energy = 1.0; sh.light_specular = .2; world.add_child(sh); G.loop3d("hum", sh, -9, 16, 3)
 	locker(Vector3(-17.4, .03, -19.5), PI / 2); locker(Vector3(5.6, .03, -20.5), -PI / 2)
 	# comms
@@ -261,7 +271,7 @@ func _fence_hole(x: float, z: float):
 func low_wall(p: Vector3, r: float): put("barrier", p, r, true, 1.32)
 func _low_yard():
 	raised(-5.5, 25, 90, 2); raised(4, 22, 0, 3); raised(20, 34.5, 0, 4)
-	low_wall(Vector3(8.6, 0, 12.7), 0); low_wall(Vector3(6.9, 0, 11.5), PI / 2)   # listening nook by the front door
+	low_wall(Vector3(6.25, 0, 13.2), 0); low_wall(Vector3(5.05, 0, 12.0), PI / 2)   # listening nook by the front door
 	# waist-high cover beside the lit lane
 	for q in [[-2.7, 38.5, 1.57], [2.7, 33.0, 1.57], [-2.8, 20.2, 1.57], [2.5, 17.2, 1.57], [-12.5, 26.6, 0.0], [-19, 23.0, .2], [22.5, 28.5, 1.4], [15.5, 13.0, .1]]: low_wall(Vector3(q[0], 0, q[1]), q[2])
 	for q in [[-6.2, 42.6, .1], [6.0, 14.2, 0.0], [23.0, 17.5, 1.57]]:
@@ -396,6 +406,62 @@ func _courtyard():
 	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 2.2; tm.outer_radius = 2.35; ring.mesh = tm; ring.material_override = Mats.plain(Color(.8, .5, .02), .6); ring.position = Vector3(-1.6, -.17, -36.5); ring.scale.y = .1; world.add_child(ring)
 	put("breaker", Vector3(10.6, 1.1, -33.0), -PI / 2 + .3, false, .8); box(Vector3(10.7, .3, -33.0), Vector3(.12, 1.4, .12), Mats.get_mat("darkmetal"), false); add_inter(Vector3(10.6, 1.0, -33), 1.9, "Release the cargo", func(it): it.on = false; drop_hook())
 	locker(Vector3(-19.5, -.2, -38), PI / 2)
+## somebody lives here: a card game left half played, wet coats, boots, a heater
+func _barracks():
+	var dm := Mats.get_mat("darkmetal"); var st := Mats.get_mat("steel"); var wd := Mats.get_mat("wood"); var rb := Mats.get_mat("rubber"); var cl := Mats.plain(Color(.16, .19, .13), .95); var rd := Mats.plain(Color(.20, .045, .035), .95); var cr := Mats.plain(Color(.55, .50, .38), .9)
+	bits(world, [[Vector3(11.6, .036, 3.2), Vector3(3.4, .012, 2.4), rd], [Vector3(11.6, .040, 3.2), Vector3(3.1, .012, 2.1), Mats.plain(Color(.24, .12, .06), .95)], [Vector3(11.6, .044, 3.2), Vector3(2.7, .012, 1.7), rd]])
+	var t := Node3D.new(); t.position = Vector3(11.6, .04, 3.2); t.rotation.y = .2; world.add_child(t)
+	bits(t, [[Vector3(0, .72, 0), Vector3(1.1, .05, .8), wd], [Vector3(-.46, .35, -.3), Vector3(.06, .7, .06), wd], [Vector3(.46, .35, -.3), Vector3(.06, .7, .06), wd], [Vector3(-.46, .35, .3), Vector3(.06, .7, .06), wd], [Vector3(.46, .35, .3), Vector3(.06, .7, .06), wd]]); _col(t, Vector3(1.1, .75, .8), 1, Vector3(0, .375, 0))
+	for k in 9: var c := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(.062, .002, .09); c.mesh = bm; c.material_override = cr if k % 4 else rd; c.position = Vector3(-.36 + (k % 5) * .16, .747 + k * .0006, [-.24, .24][k / 5] + .02 * (k % 3)); c.rotation.y = -.5 + .27 * k; t.add_child(c)
+	put("mug", Vector3(11.95, .79, 3.4), .6, false); put("chair", Vector3(10.6, .04, 3.1), 1.5, false); put("chair", Vector3(12.65, .04, 3.5), -2.1, false)
+	# coats on hooks and boots under them, along the north wall
+	bits(world, [[Vector3(12.0, 1.78, -3.78), Vector3(2.8, .10, .04), wd]])
+	for k in 5:
+		var x := 10.9 + k * .55; bits(world, [[Vector3(x, 1.72, -3.70), Vector3(.03, .05, .12), st]])
+		if k != 2: bits(world, [[Vector3(x, 1.22, -3.68), Vector3(.40, .92, .14), cl], [Vector3(x - .20, 1.28, -3.68), Vector3(.11, .70, .12), cl], [Vector3(x + .20, 1.28, -3.68), Vector3(.11, .70, .12), cl], [Vector3(x, 1.64, -3.65), Vector3(.22, .12, .16), cl]])
+		for s in [-.08, .08]: bits(world, [[Vector3(x + s, .15, -3.62), Vector3(.10, .24, .11), rb], [Vector3(x + s, .07, -3.55), Vector3(.10, .08, .26), rb]])
+	# the heater everybody fights over
+	bits(world, [[Vector3(7.05, .40, 1.4), Vector3(.18, .56, 1.0), dm], [Vector3(7.05, .10, 1.4), Vector3(.24, .05, 1.1), dm]])
+	for k in 4: bits(world, [[Vector3(7.16, .22 + .12 * k, 1.4), Vector3(.03, .025, .86), Mats.glow(Color(1, .26, .05), 2.6)]])
+	var o := OmniLight3D.new(); o.position = Vector3(7.7, .5, 1.4); o.omni_range = 3.2; o.light_color = Color(1, .36, .12); o.light_energy = 1.0; world.add_child(o)
+	for q in [[15.4, 6.2], [15.4, 2.0], [8.7, 6.8]]: bits(world, [[Vector3(q[0], .20, q[1]), Vector3(.42, .34, .74), cl], [Vector3(q[0], .385, q[1]), Vector3(.45, .04, .77), dm], [Vector3(q[0] - .22, .30, q[1]), Vector3(.02, .07, .10), st]])
+	label("LIGHTS OUT 22:00\nDO NOT HUM", Vector3(8.3, 2.2, 7.84), PI, .0020, Color(.85, .78, .6))
+## Two places where a stolen voice can be sent into another room: the switchboard in the server hall, and the yard speaker by the generator.
+const BOARD := Vector3(-2.3, 0, -5.95); const COMMS := Vector3(14.6, 0, -6.4); const HORN := Vector3(11.6, -.2, -40.6); const HORNS := [Vector3(-16.4, 0, -29.0), Vector3(16.4, 0, -44.6)]
+var board_i: Dictionary; var horn_i: Dictionary; var _horn_l: Array = []
+func _voices():
+	var dm := Mats.get_mat("darkmetal"); var st := Mats.get_mat("steel"); var gp := Mats.paint(Color(.10, .17, .155), .25, .5, .2); var am := Mats.glow(Color(1, .62, .2), 3); var gn := Mats.glow(Color(.2, 1, .45), 3); var rb := Mats.get_mat("rubber")
+	var n := Node3D.new(); n.position = Vector3(BOARD.x, .03, BOARD.z - .42); world.add_child(n)   # a waist-high console: cover, if you stay low behind it
+	bits(n, [[Vector3(0, .5, 0), Vector3(2.1, 1.0, .46), gp], [Vector3(0, 1.02, .02), Vector3(2.2, .05, .56), dm], [Vector3(0, 1.17, -.12), Vector3(1.7, .26, .20), dm], [Vector3(0, 1.17, -.015), Vector3(1.6, .20, .01), st], [Vector3(.72, 1.09, .10), Vector3(.07, .07, .24), rb], [Vector3(.72, 1.10, .20), Vector3(.08, .09, .07), rb], [Vector3(.72, 1.10, .0), Vector3(.08, .09, .07), rb]])
+	for k in 12: bits(n, [[Vector3(-.70 + .112 * k, 1.21, -.006), Vector3(.035, .035, .01), am if k == 8 else (gn if k % 5 == 1 else dm)], [Vector3(-.70 + .112 * k, 1.13, -.006), Vector3(.05, .05, .012), rb]])
+	var face := Mats.paint(Color(.24, .30, .27), .2, .5, 0.0); var iv := Mats.plain(Color(.62, .58, .46), .5)   # doors, handles, a jack field with cords left hanging
+	for k in 3: bits(n, [[Vector3(-.68 + .68 * k, .46, .236), Vector3(.62, .74, .02), face], [Vector3(-.44 + .68 * k, .50, .252), Vector3(.03, .16, .02), st], [Vector3(-.68 + .68 * k, .74, .250), Vector3(.30, .05, .01), iv], [Vector3(-.68 + .68 * k, .20, .250), Vector3(.40, .012, .01), dm], [Vector3(-.68 + .68 * k, .24, .250), Vector3(.40, .012, .01), dm]])
+	for k in 14: bits(n, [[Vector3(-.90 + .14 * k, .93, .240), Vector3(.045, .045, .02), rb], [Vector3(-.90 + .14 * k, .93, .252), Vector3(.018, .018, .01), st]])
+	for k in 4: var x: float = [-.76, -.34, .22, .64][k]; var cc := Mats.plain([Color(.45, .06, .04), Color(.50, .36, .05), Color(.06, .20, .32), Color(.45, .06, .04)][k], .6); bits(n, [[Vector3(x, .84, .27), Vector3(.018, .20, .018), cc], [Vector3(x + .07, .745, .27), Vector3(.15, .018, .018), cc], [Vector3(x + .14, .84, .27), Vector3(.018, .20, .018), cc]])
+	_col(n, Vector3(2.1, 1.25, .5), 1, Vector3(0, .62, 0)); label("COMMS ROOM SPEAKER", Vector3(BOARD.x, 1.31, BOARD.z - .42), 0, .0006, Color(1, .75, .4)); var o := OmniLight3D.new(); o.position = Vector3(BOARD.x, 1.7, BOARD.z + .1); o.omni_range = 2.4; o.light_color = Color(1, .66, .3); o.light_energy = .8; world.add_child(o)
+	board_i = add_inter(Vector3(BOARD.x, 1.0, BOARD.z - .2), 1.7, "", func(_it): get_parent().page())
+	bits(world, [[Vector3(15.4, 3.1, -4.3), Vector3(.5, .36, .22), dm], [Vector3(15.4, 3.1, -4.42), Vector3(.42, .28, .02), st]])
+	var h := Node3D.new(); h.position = HORN; world.add_child(h)
+	bits(h, [[Vector3(0, .6, 0), Vector3(.12, 1.2, .12), st], [Vector3(0, 1.32, 0), Vector3(.52, .56, .22), Mats.get_mat("ypaint")], [Vector3(-.10, 1.36, .115), Vector3(.22, .30, .02), dm], [Vector3(.14, 1.32, .15), Vector3(.07, .30, .07), rb], [Vector3(-.10, 1.12, .115), Vector3(.10, .04, .02), am], [Vector3(0, 1.64, 0), Vector3(.62, .05, .34), dm]]); _col(h, Vector3(.5, 1.7, .3), 1, Vector3(0, .85, 0)); label("YARD SPEAKERS", Vector3(HORN.x, 1.49, HORN.z + .19), 0, .0007, Color(1, .75, .4)); var ho := OmniLight3D.new(); ho.position = HORN + Vector3(0, 1.9, .5); ho.omni_range = 3.4; ho.light_color = Color(1, .66, .3); ho.light_energy = 1.1; world.add_child(ho)
+	horn_i = add_inter(HORN + Vector3(0, 1.2, .25), 1.7, "", func(_it): call_away())
+	for i in 2: # horns on masts, lit so you can see where the voice will come from
+		var q: Vector3 = HORNS[i] + Vector3([-1.6, 1.6][i], 0, 0); var sd: float = [1.0, -1.0][i]; bits(world, [[q + Vector3(0, 2.2, 0), Vector3(.14, 4.8, .14), st]])
+		for a in [-.5, .5]:
+			var c := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = .34; cm.bottom_radius = .07; cm.height = .62; cm.radial_segments = 14; c.mesh = cm; c.material_override = Mats.get_mat("ypaint"); c.position = q + Vector3(sd * .34, 3.9, a * .5); c.rotation = Vector3(0, a * sd, -PI / 2 * sd); world.add_child(c)
+		var lm := Mats.glow(Color(1, .62, .2), 1).duplicate(); bits(self, [[q + Vector3(sd * .1, 3.4, 0), Vector3(.12, .12, .12), lm]]); var l := OmniLight3D.new(); l.position = q + Vector3(sd * .8, 3.2, 0); l.omni_range = 6; l.light_color = Color(1, .62, .28); l.light_energy = .5; add_child(l); _horn_l.append([lm, l, 0.0])
+func horn_i_for() -> int: return 1 if 1 in G.feeds else 0   # always the far side from the feed that is left
+func call_away():
+	if G.cur_tape() == "": G.toast.emit("No tape to play. Hold R near a voice"); return
+	var i := horn_i_for(); var k: String = G.cur_tape(); var nd := Node3D.new(); nd.position = HORNS[i] + Vector3.UP * .2; add_child(nd); G.sfx("lever", HORN, -4, 1.4); G.play_tape(k, nd, null); _horn_l[i][2] = 6.0; var pl: Dictionary = G.stats.get("played", {}); pl[k] = pl.get(k, 0) + 1; G.stats["played"] = pl
+	if is_instance_valid(G.listener): G.listener.called(nd, k)
+func _voice_tick(dt: float):
+	if board_i.is_empty() or Engine.get_physics_frames() % 6: return
+	var k: String = G.cur_tape(); var nm: String = G.tape_name(k) if k != "" else ""; var more := "   ([Q] other voice)" if G.tapes.size() > 1 else ""
+	board_i.text = ("Send into the comms room: " + nm + more) if k != "" else "Switchboard: you need a voice on tape"; horn_i.text = ("Call across the yard: " + nm + more) if k != "" else "Yard speakers: you need a voice on tape"
+	if feed_n.size() == 3 and 1 not in G.feeds: # it is standing over that one
+		var L = G.listener; var over: bool = real_play() and G.feeds.size() > 0 and is_instance_valid(L) and L.state in ["wander", "scan", "hunt"] and L.global_position.distance_to(L.POST) < 3.0; feed_n[1].it.on = true; feed_n[1].it.text = "BLOCKED: it is standing over this one. Lure it away" if over else "Cut the feed  (loud)"; blocked = over
+	board_i.on = not get_parent()._paging; horn_i.on = _horn_l[0][2] + _horn_l[1][2] <= 0
+	for q in _horn_l: q[2] = maxf(0, q[2] - dt * 6); var on: float = q[2]; q[0].emission_energy_multiplier = 1.0 + (6.0 * absf(sin(G.time * 9)) if on > 0 else 0.0); q[1].light_energy = .5 + (2.4 if on > 0 else 0.0)
 func drop_hook():
 	if hook_state: return
 	hook_state = 1; G.sfx("lever", Vector3(10.6, 1, -33), 2); await get_tree().create_timer(.35).timeout
@@ -439,7 +505,7 @@ func _lighthouse():
 		st.index(); st.generate_normals(); var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = bm; mi.rotation.y = s * PI; mi.cast_shadow = 0; beacon.add_child(mi)
 
 func _bake():
-	_feeds()   # before the walking map, so paths go round them
+	_feeds(); _voices()   # before the walking map, so paths go round them
 	var nm := NavigationMesh.new(); nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS; nm.geometry_collision_mask = 3; nm.cell_size = .2; nm.cell_height = .1; nm.agent_radius = .4; nm.agent_height = 1.8; nm.agent_max_climb = .3; nm.agent_max_slope = 40; nm.filter_baking_aabb = AABB(Vector3(-31, -1.6, -72), Vector3(62, 3.6, 143)); nm.region_min_size = 8
 	NavigationServer3D.map_set_cell_size(get_world_3d().navigation_map, .2); NavigationServer3D.map_set_cell_height(get_world_3d().navigation_map, .1); nav.navigation_mesh = nm; nav.bake_navigation_mesh(false)
 
@@ -469,6 +535,11 @@ func _feeds():
 		var n := Node3D.new(); n.position = FEEDS[i]; n.rotation.y = [0.0, 0.0, PI / 2][i]; world.add_child(n); var live := Node3D.new(); live.position = n.position; live.rotation = n.rotation; add_child(live);   # the box is merged with the scenery, what moves or changes colour is not
 		var lamp := Mats.glow(Color(1, .1, .05), 5).duplicate(); var o := OmniLight3D.new(); o.position = Vector3(0, 1.9, .5); o.omni_range = 5; o.light_color = Color(1, .16, .08); o.light_energy = 1.6; live.add_child(o)
 		bits(n, [[Vector3(0, .75, 0), Vector3(.78, 1.5, .42), dm], [Vector3(0, 1.0, .22), Vector3(.62, .72, .03), st], [Vector3(0, .42, .22), Vector3(.62, .16, .03), hz], [Vector3(0, 1.52, 0), Vector3(.86, .05, .5), dm]]); bits(live, [[Vector3(0, 1.62, 0), Vector3(.20, .24, .20), lamp]])
+		var gp := Mats.paint(Color(.15, .21, .19), .35, .5); var bl := Mats.get_mat("black"); var iv := Mats.plain(Color(.72, .68, .55), .5)   # door, louvres, dials, conduit, a plate with its name
+		bits(n, [[Vector3(0, .06, 0), Vector3(1.05, .16, .68), m_conc], [Vector3(0, .80, .225), Vector3(.70, 1.30, .03), gp], [Vector3(-.40, .78, 0), Vector3(.03, 1.36, .44), gp], [Vector3(.40, .78, 0), Vector3(.03, 1.36, .44), gp], [Vector3(-.335, .80, .25), Vector3(.03, 1.30, .03), st], [Vector3(.335, .80, .25), Vector3(.03, 1.30, .03), st], [Vector3(-.17, 1.24, .25), Vector3(.20, .20, .02), st], [Vector3(-.17, 1.24, .262), Vector3(.16, .16, .01), iv], [Vector3(-.15, 1.25, .27), Vector3(.012, .09, .008), bl], [Vector3(.31, .95, .26), Vector3(.05, .12, .05), st], [Vector3(-.5, .9, -.05), Vector3(.07, 1.7, .07), st], [Vector3(-.5, 1.74, -.05), Vector3(.24, .07, .07), st], [Vector3(.12, 1.62, 0), Vector3(.02, .30, .30), st], [Vector3(-.12, 1.62, 0), Vector3(.02, .30, .30), st], [Vector3(0, 1.78, 0), Vector3(.26, .02, .30), st]])
+		for k in 5: bits(n, [[Vector3(-.17, .66 + .05 * k, .25), Vector3(.24, .018, .02), bl]])
+		for k in 4: bits(n, [[Vector3(-.24 + .16 * k, .30, .25), Vector3(.08, .12, .012), hz if k % 2 == 0 else bl]])
+		var pl: Vector3 = FEEDS[i] + n.basis * Vector3(.02, 1.455, .245); label("TOWER FEED %d" % (i + 1), pl, n.rotation.y, .0009, Color(.95, .82, .5))
 		var h := Node3D.new(); h.position = Vector3(.18, 1.0, .25); live.add_child(h); bits(h, [[Vector3(0, .15, .05), Vector3(.05, .34, .05), hz], [Vector3(0, .32, .05), Vector3(.18, .06, .06), rb]])
 		for k in 7: var t := k / 6.0; var cb := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(.13, .13, .5); cb.mesh = bm; cb.material_override = rb; cb.position = Vector3(-.2 + sin(k * 1.3) * .08, .12 + .5 * (1 - t) * (1 - t), -.3 - k * .42); cb.rotation = Vector3(-.5 * (1 - t), sin(k * 2.1) * .2, 0); n.add_child(cb)
 		_col(n, Vector3(.8, 1.7, .5), 1, Vector3(0, .85, 0)); var f := {"o": o, "lamp": lamp, "h": h}; feed_n.append(f)
@@ -478,8 +549,10 @@ func _feeds():
 	for i in 3: var lm := Mats.glow(Color(1, .1, .05), 6).duplicate(); tower.lamps.append(lm); bits(self, [[Vector3(-.5 + i * .5, 3.95, -57.78), Vector3(.22, .22, .12), lm]])
 	if G.checkpoint >= 4: tower.k = 1.0
 func _feed_off(f): f.it.on = false; f.o.light_color = Color(.2, 1, .45); f.o.light_energy = .5; f.lamp.emission = Color(.2, 1, .45); f.h.rotation.x = 2.4
+var blocked := false
 func cut_feed(i: int):
 	var P = G.player; if i in G.feeds: return
+	if i == 1 and blocked: G.toast.emit("NOT WHILE IT STANDS THERE\nplay it a voice over the yard speakers"); return
 	var at: Vector3 = FEEDS[i] + Vector3.UP; var f: Dictionary = feed_n[i]
 	if i == 2: # a hand crank: four long seconds, and every turn clanks. Wait for thunder, or give it something else to listen to.
 		if crank.on: crank.on = false; return
@@ -504,7 +577,11 @@ func cut_feed(i: int):
 	if n < 3:
 		await get_tree().create_timer(2.2).timeout
 		if is_inside_tree(): G.speak("pa%d" % n, tower.b, "", 6)
-	else: # the tower groans open, the Listener comes, and for the first time Marlow lies to you
+	else: confront()
+## the tower groans open, the Listener comes, and for the first time Marlow lies to you. Die here and it all happens again
+func confront():
+	var P = G.player; var L = G.listener; var up: bool = is_instance_valid(L)
+	if true:
 		G.sfx("powerdown", tower.b.global_position, 6, .7, 80); G.weather.masking = false; if G.weather.state == "thunder" or G.weather.t < 16: G.weather.state = "wait"; G.weather.t = 22
 		if up and real_play(): L.sentry()
 		var t := 0.0
@@ -543,7 +620,7 @@ func voice_door_hear(p: Vector3, d: float):
 	await get_tree().create_timer(d + .2).timeout
 	if is_inside_tree(): voice_door.locked = false; voice_door_open(); G.toast.emit("The door believes you.")
 ## the tower door grinds, but does not open until the lie has been told and answered
-var _heldt := 0.0
+var _heldt := 0.0; var _seal_t := 0.0
 func _held(dt: float) -> bool:
 	if not real_play() or G.feeds.size() < 3 or G.checkpoint > 3 or not is_instance_valid(G.listener) or not G.listener.active: return false
 	_heldt += dt; return _heldt < 25.0 and (G.listener.state == "sentry" or not G.said.has("lie"))
@@ -556,23 +633,30 @@ func _physics_process(dt):
 		if (tower.k > 0.0 and tower.k < 1.0) == false and (tower.k < .5) != shut: G.sfx("door", tower.b.global_position, 4, .55, 60)
 		tower.k = move_toward(tower.k, 0.0 if shut else (.10 if held and tower.k <= .10 else 1.0), dt * .5); tower.b.position.y = 1.65 + 3.1 * smoothstep(0, 1, tower.k)
 		for i in 3: tower.lamps[i].emission = Color(.2, 1, .45) if i < G.feeds.size() else Color(1, .1, .05)
+	var seal := false
 	for d in doors:
 		var near := false; var q: Vector3 = d.p - Vector3.UP * 1.2
 		if is_instance_valid(G.player) and (not d.locked or not G.power or G.player.global_position.z < d.p.z): near = G.player.global_position.distance_to(q) < 1.9
 		for g in G.guards: if g.state != "down" and g.state != "sleep" and g.global_position.distance_to(q) < (1.9 if not d.locked or g.state != "patrol" or g.global_position.z < d.p.z else 0.0): near = true
 		d.hold = maxf(0, d.hold - dt)
 		if d.hold > 0: near = true
+		if d.p.x == -4.0 and d.p.z == -22.0 and (G.phase == "alert" or G.guards.any(func(g): return g.state == "alert")) and real_play() and G.player.global_position.z > -21.95: # an alarm seals the way out: no running for it
+			near = false; seal = true; if G.player.global_position.distance_to(q) < 3.4 and G.time > _seal_t: _seal_t = G.time + 9.0; G.toast.emit("SEALED WHILE THE ALARM IS ON\nlose them, and it opens"); G.sfx("ui_no" if FileAccess.file_exists("res://audio/sfx/ui_no.ogg") else "lever", d.p, 0)
+		elif d.p.x == -4.0 and d.p.z == -22.0 and real_play() and G.pair_posted() and G.player.global_position.z > -21.95: # two men are leaning on it
+			near = false; if G.player.global_position.distance_to(q) < 2.2 and G.time > _seal_t: _seal_t = G.time + 6.0; G.toast.emit("THEY ARE LEANING ON THE DOOR\nget them away from it first")
+		else: seal = false
 		if near and not d.was: G.sfx("door", d.p, -4)
-		d.was = near; d.k = move_toward(d.k, 1.0 if near else 0.0, dt * 2.2); d.b.position = d.p + d.dir * smoothstep(0, 1, d.k); d.lamp.emission = Color(1, .1, .05) if d.locked and d.hold <= 0 and G.power else Color(.2, 1, .45)
+		d.was = near; d.k = move_toward(d.k, 1.0 if near else 0.0, dt * 2.2); d.b.position = d.p + d.dir * smoothstep(0, 1, d.k); d.lamp.emission = Color(1, .1, .05) if d.locked and d.hold <= 0 and G.power or seal else Color(.2, 1, .45)
 	if Engine.get_physics_frames() % 30 == 0: _dry()
 	if not G.power:
 		power_t -= dt
 		if power_t <= 0: set_power(true)
+	_voice_tick(dt)
 	if beacon: beacon.rotation.y += dt * .42
 	scn.tick(dt)
 	var vc := get_viewport().get_camera_3d()
 	if vc: fill.light_energy = move_toward(fill.light_energy, .02 if indoors(vc.global_position) else .13, dt * .5)
-	if is_instance_valid(G.weather): sky.set_shader_parameter("flash", G.weather.flash); env.ambient_light_energy = move_toward(env.ambient_light_energy, (lite.ambient(vc.global_position) if lite and vc else .42) + G.weather.flash * .5 + (.9 if not G.power and vc and indoors(vc.global_position) else 0.0), dt * 6)
+	if is_instance_valid(G.weather): sky.set_shader_parameter("flash", G.weather.flash); env.ambient_light_energy = move_toward(env.ambient_light_energy, (lite.ambient(vc.global_position) if lite and vc else .52) + G.weather.flash * .5 + (.9 if not G.power and vc and indoors(vc.global_position) else 0.0), dt * 6)
 
 func set_power(on: bool):
 	if G.power == on: return

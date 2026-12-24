@@ -30,10 +30,10 @@
 "d": 2.52
 },
 "m_boom": {
-"t": "Now. Move.",
+"t": "Now. Move. They can't hear a thing.",
 "s": "marlow",
 "k": "",
-"d": 1.63
+"d": 3.06
 },
 "m_rats": {
 "t": "Big, polite rats. Oh, I like that one. I'm keeping that.",
@@ -208,6 +208,18 @@
 "s": "choir",
 "k": "",
 "d": 6.36
+},
+"t7": {
+"t": "Voss says nobody leaves this door. Not unless he calls us himself.",
+"s": "g1",
+"k": "chat",
+"d": 4.04
+},
+"t8": {
+"t": "Then I hope he calls. My feet are wet.",
+"s": "g2",
+"k": "chat",
+"d": 2.55
 },
 "t1": {
 "t": "Do you ever dream about the lighthouse?",
@@ -940,5 +952,275 @@
 "s": "doc",
 "k": "",
 "d": 7.3
+},
+"i1_clear": {
+"t": "Is that Dunn? He's meant to be on the pier.",
+"s": "g1",
+"k": "",
+"d": 2.46
+},
+"i2_clear": {
+"t": "Then who is in the comms room?",
+"s": "g2",
+"k": "",
+"d": 1.34
+},
+"i1_pass": {
+"t": "That's the sergeant. In there.",
+"s": "g1",
+"k": "",
+"d": 1.82
+},
+"i2_pass": {
+"t": "Look busy. Look busy!",
+"s": "g2",
+"k": "",
+"d": 1.66
+},
+"i1_chat": {
+"t": "Hang on. Is that us?",
+"s": "g1",
+"k": "",
+"d": 1.66
+},
+"i2_chat": {
+"t": "Stop talking. Stop talking right now.",
+"s": "g2",
+"k": "",
+"d": 2.3
+},
+"i1_hum": {
+"t": "That's the thing from the courtyard.",
+"s": "g1",
+"k": "",
+"d": 1.61
+},
+"i2_hum": {
+"t": "It's in the comms room. It is in the comms room!",
+"s": "g2",
+"k": "",
+"d": 2.42
+},
+"i1_whistle": {
+"t": "Biscuit? Who let you in?",
+"s": "g1",
+"k": "",
+"d": 1.88
+},
+"i2_whistle": {
+"t": "Here, boy. Come on. Good boy.",
+"s": "g2",
+"k": "",
+"d": 2.14
+},
+"i1_snore": {
+"t": "Pike is asleep in there again.",
+"s": "g1",
+"k": "",
+"d": 1.61
+},
+"i2_snore": {
+"t": "Right. I'm drawing on his face.",
+"s": "g2",
+"k": "",
+"d": 2.08
+},
+"i1_come": {
+"t": "Somebody wants us in there.",
+"s": "g1",
+"k": "",
+"d": 1.58
+},
+"i2_come": {
+"t": "If it's about the coffee, I know nothing.",
+"s": "g2",
+"k": "",
+"d": 1.79
+},
+"i_none": {
+"t": "Nobody. There's nobody in here.",
+"s": "g2",
+"k": "",
+"d": 1.91
+},
+"i_none2": {
+"t": "I want to go home, Trevor.",
+"s": "g1",
+"k": "",
+"d": 1.4
+},
+"i_stay": {
+"t": "You go. One of us stays, unless Voss calls.",
+"s": "g2",
+"k": "",
+"d": 2.75
+},
+"i_stay1": {
+"t": "You go. One of us stays, unless Voss calls.",
+"s": "g1",
+"k": "",
+"d": 3.19
+},
+"n_wake": {
+"t": "Is it morning? I need something fizzy.",
+"s": "g3",
+"k": "",
+"d": 2.42
+},
+"n_where": {
+"t": "There was a machine here. I'm sure there was a drinks machine here.",
+"s": "g3",
+"k": "",
+"d": 3.7
+},
+"n_wait": {
+"t": "I'll wait. They always bring it back.",
+"s": "g3",
+"k": "",
+"d": 2.23
+},
+"n_got": {
+"t": "Oh, there you are. Beautiful.",
+"s": "g3",
+"k": "",
+"d": 2.01
+},
+"n_done": {
+"t": "It took my money. Still. Nice to see it again.",
+"s": "g3",
+"k": "",
+"d": 3.24
+},
+"n_give": {
+"t": "No machine. No justice. Back to bed.",
+"s": "g3",
+"k": "",
+"d": 2.9
+},
+"m_pell": {
+"t": "That's Pell. He should be asleep. He sleepwalks to the drinks machine. We don't have one in there.",
+"s": "marlow",
+"k": "",
+"d": 6.39
+},
+"m_pell2": {
+"t": "You did bring a vending machine, Wren. I'm only saying.",
+"s": "marlow",
+"k": "",
+"d": 3.97
+},
+"i_pass3": {
+"t": "He's only doing the password. He always does the password.",
+"s": "g1",
+"k": "",
+"d": 3.48
+},
+"i_two2": {
+"t": "Now there's two of them in there. Right. Right!",
+"s": "g2",
+"k": "",
+"d": 2.73
+},
+"i_two1": {
+"t": "Now there's two of them in there. Right. Right!",
+"s": "g1",
+"k": "",
+"d": 2.99
+},
+"m_pass": {
+"t": "That was a password, Wren, not an order. They stood up very straight, though.",
+"s": "marlow",
+"k": "",
+"d": 4.6
+},
+"i_again": {
+"t": "That's the same tape. Somebody is playing us tapes.",
+"s": "g2",
+"k": "",
+"d": 3.19
+},
+"i_again1": {
+"t": "That's the same tape. Somebody is playing us tapes.",
+"s": "g1",
+"k": "",
+"d": 3.38
+},
+"m_half": {
+"t": "One down, one minding the door. I wonder what he would do if there were two voices in there.",
+"s": "marlow",
+"k": "",
+"d": 5.5
+},
+"m_quiet": {
+"t": "They're facing the wall, Wren. They won't do that for long.",
+"s": "marlow",
+"k": "",
+"d": 3.74
+},
+"m_horn3": {
+"t": "It has heard that one before. And it knows where you're playing it from. Move.",
+"s": "marlow",
+"k": "",
+"d": 4.91
+},
+"g1_clear2": {
+"t": "Still all clear. Still raining.",
+"s": "g1",
+"k": "clear",
+"d": 2.14
+},
+"g1_clear3": {
+"t": "All clear on the pier. Fish are quiet.",
+"s": "g1",
+"k": "clear",
+"d": 2.27
+},
+"m_board": {
+"t": "A switchboard. It rings in the room beside them. Now. Whose voice would those two leave a door for?",
+"s": "marlow",
+"k": "",
+"d": 6.64
+},
+"m_board2": {
+"t": "Look at them go. I could do this all night. I have.",
+"s": "marlow",
+"k": "",
+"d": 3.93
+},
+"m_horn": {
+"t": "The yard speaker. Whoever you've got on tape, it would love to meet them.",
+"s": "marlow",
+"k": "",
+"d": 4.64
+},
+"m_horn2": {
+"t": "It thinks they're still out there. All of them.",
+"s": "marlow",
+"k": "",
+"d": 3.0
+},
+"r_ran": {
+"t": "I told you to run, in his voice, and you ran. You trusted him. So did I, once.",
+"s": "choir",
+"k": "",
+"d": 7.09
+},
+"r_still": {
+"t": "I told you to run, in his voice, and you stood still. That was the first thing I never taught you.",
+"s": "choir",
+"k": "",
+"d": 7.45
+},
+"s_thirsty": {
+"t": "One coffee. Nobody saw this.",
+"s": "serg",
+"k": "",
+"d": 2.32
+},
+"s_robbed": {
+"t": "You are on report. Yes, you. The machine.",
+"s": "serg",
+"k": "",
+"d": 2.88
 }
 }

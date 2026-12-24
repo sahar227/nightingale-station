@@ -52,7 +52,7 @@ func m_start():
 	await go(Vector3(0, 0, 47.8), .8, 20); await tap(KEY_V); L("ACT", "play at gate"); await until(func(): return G.level.gate.k > .8, 10); L("AT", "gate open")
 	if pace == "run": key(KEY_SHIFT, true)
 	if pace == "dawdle": await wait(12); await go(Vector3(-13, 0, 38), 1.0, 20); await wait(8)
-	await go(Vector3(8.6, 0, 11.4), .7, 40); key(KEY_SHIFT, false); L("AT", "barriers"); if not low: await tap(KEY_C)
+	await go(Vector3(6.3, 0, 12.1), .7, 40); key(KEY_SHIFT, false); L("AT", "barriers"); if not low: await tap(KEY_C)
 	await steal("pass", 60); key(KEY_R, false); await until(func(): key(KEY_R, P.rec_src != null and P.rec_src.kind == "come"); return G.door_clear(), 60); key(KEY_R, false); L("DOOR", "clear"); await go(Vector3(0, 0, 9.9), .7, 20); var _k := 0
 	while G.cur_tape() != "pass" and _k < 5: _k += 1; await tap(KEY_Q); await wait(.15)
 	L("TAPE", "%s after %d Q" % [G.cur_tape(), _k]); await tap(KEY_V); await until(func(): return not G.level.voice_door.locked, 10); await wait(1); await go(Vector3(0, 0, 4), .8, 12); await wait(6)

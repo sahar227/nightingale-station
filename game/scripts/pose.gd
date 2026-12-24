@@ -4,7 +4,7 @@ var r_target := Vector3.ZERO; var r_w := 0.0
 var l_target := Vector3.ZERO; var l_w := 0.0
 var look := Vector3.ZERO; var look_w := 0.0
 var lean := 0.0; var twist := 0.0; var drop := 0.0; var roll := 0.0
-var reel := 0.0
+var reel := 0.0; var kick := 0.0   # legs in the air, looking for the ground
 var grip_r := .25; var grip_l := .25          # 0 open .. 1 fist
 var breath := 1.0; var seed_ := 0.0           # breath rises after running
 var plant := true; var speed := 0.0; var body: CollisionObject3D
@@ -27,6 +27,8 @@ func _apply(dt: float):
 		var ft := [s.get_bone_global_pose(_bone("LeftFoot")).origin, s.get_bone_global_pose(_bone("RightFoot")).origin]
 		s.set_bone_pose_position(0, s.get_bone_pose_position(0) + Vector3(0, -_dr, -_dr * .25)); _leg(s, "Left", ft[0]); _leg(s, "Right", ft[1])
 	if plant and near: _feet(s, X, dt)
+	if kick > .01:
+		for q in [["Left", 0.0], ["Right", 2.4]]: var w := sin(_t * 8.5 + q[1]); _spin(s, _bone(q[0] + "UpLeg"), Quaternion(Vector3.RIGHT, (-.32 - w * .38) * kick)); _spin(s, _bone(q[0] + "Leg"), Quaternion(Vector3.RIGHT, (.62 + sin(_t * 8.5 + q[1] - .9) * .45) * kick))
 	var br := sin(_t * (1.5 + breath * .8) + seed_) * .016 * breath; var idle := clampf(1.0 - speed * .8, 0, 1)
 	var L := lean + _dr * .55 + _jolt.x + br; var T := twist + _jolt.y + sin(_t * .37 + seed_) * .035 * idle; var Z := roll + _jolt.z + sin(_t * .53 + seed_ * 2) * .012 * idle
 	for b in ["Spine", "Chest"]: _spin(s, _bone(b), Quaternion(Vector3.UP, T * .5) * Quaternion(Vector3.RIGHT, L * .5) * Quaternion(Vector3.BACK, Z * .5))

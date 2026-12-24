@@ -6,7 +6,7 @@ var crouch := false; var prone := false; var cover = null; var cover_t := 0.0; v
 var tool := 0; var aiming := false; var hp := 100.0; var hurt_t := 9.0
 var disguised := false; var hidden = null; var dragging = null; var lock := 0.0; var dead := false; var mantling := false
 var exposure := 0.0; var last_noise := 0.0; var seen_deploy := 0.0; var moving := 0.0
-var rec_t := 0.0; var rec_src = null; var recording := false; var target_i = null; var prompt := ""
+var rec_t := 0.0; var rec_seen := -9.0; var rec_got := -9.0; var rec_src = null; var recording := false; var target_i = null; var prompt := ""
 var parrot: Node3D; var parrot_state := "wrist"; var pistol: Node3D; var machine: Node3D; var vu: StandardMaterial3D; var arc: MeshInstance3D
 var _kick := 0.0; var _bob := 0.0; var guest = null; var air_t := 0.0; var fall_v := 0.0; var _reel := 0.0; var _dart_cd := 0.0; var _heart := 0.0
 var bot := false; var bot_dir := Vector3.ZERO; var bot_sprint := false; var bot_rec := false
@@ -216,6 +216,7 @@ func _exposure(dt):
 func _wall(dir: Vector3, from := Vector3.ZERO) -> Dictionary: var a := global_position + from + Vector3.UP * .6; var h := ray(a, a + dir * .62, 1); return h if h and absf(h.normal.y) < .3 else {}
 func _cover(d: Vector3, dt: float, sprint: bool):
 	if prone or disguised or dragging != null or aiming or sprint or busy() or hidden != null or not is_on_floor(): cover = null; cover_t = 0; return
+	if cover != null and ray(global_position + Vector3.UP * .5, global_position + Vector3.UP * .5 - cover * .95, 1).is_empty(): cover = null; cover_t = -.2; return   # the wall was a door, and it opened
 	if cover == null:
 		if d.length() < .3 or moving > .6: cover_t = 0; return
 		var h := _wall(d.normalized())
@@ -239,7 +240,7 @@ func _low_hint(d: Vector3):
 	if prone or busy() or hidden != null or disguised or dragging != null: return
 	var f := d.normalized() if d.length() > .2 else fwd()
 	var hi := ray(global_position + Vector3.UP * 1.06, global_position + Vector3.UP * 1.06 + f * 1.25, 3)
-	if hi and ray(global_position + Vector3.UP * .22, global_position + Vector3.UP * .22 + f * 1.6, 1).is_empty() and ray(global_position + Vector3.UP * .55, global_position + Vector3.UP * .55 + f * 1.6, 1).is_empty(): hint_low = true; G.radio("m_crawl")
+	if hi and ray(global_position + Vector3.UP * .22, global_position + Vector3.UP * .22 + f * 1.6, 3).is_empty() and ray(global_position + Vector3.UP * .55, global_position + Vector3.UP * .55 + f * 1.6, 3).is_empty(): hint_low = true; G.radio("m_crawl")
 ## Boots stay wet for a while after the rain. Wet prints on a dry floor can be followed.
 func _print():
 	if not G.is_indoors(global_position) or surface() == "w": wet = 1.0; return
@@ -265,11 +266,12 @@ func _recorder(dt):
 	rec_src = null
 	for s in G.speaking:
 		if s.kind != "" and s.node != self and is_instance_valid(s.node) and s.node.global_position.distance_to(global_position) < (15.0 if s.kind != "snore" else 6.0): rec_src = s
+	if rec_src != null: rec_seen = G.time
 	if recording: _reel += dt * 7
 	if words != null: return
 	if recording and rec_src != null:
 		rec_t += dt
-		if rec_t > .9: G.add_tape(rec_src.kind, rec_src.id); rec_src.kind = ""; rec_t = 0
+		if rec_t > .9: rec_seen = -9.0; rec_got = G.time; G.add_tape(rec_src.kind, rec_src.id); rec_src.kind = ""; rec_t = 0
 	else: rec_t = 0
 
 func play_tape():
@@ -441,7 +443,7 @@ func _find_target():
 		if g.state == "held":
 			best = d; prompt = "[E]  Shake down" if not g.robbed else "[E]  Put to sleep"; target_i = {"k": "rob" if not g.robbed else "ko", "g": g}; continue
 		if g.state == "down": 
-			if not g.stashed: best = d; prompt = "[E]  Drag"; target_i = {"k": "drag", "g": g}
+			if not g.stashed and not g.tossed and not g.sunk: best = d; prompt = "[E]  Drag"; target_i = {"k": "drag", "g": g}
 		elif g.fwd().dot(-v.normalized()) < .25 or g.state == "sleep" or g.dazed > 0: best = d * .7; prompt = "[E]  Take down"; target_i = {"k": "ko", "g": g}
 	for l in G.level.lockers:
 		var d: float = l.pos.distance_to(global_position)
@@ -472,7 +474,9 @@ func interact():
 		"drop": dragging.drop_body(); dragging = null
 		"stash": _stow(t.l)
 		"toss": _toss(t.e)
-		"hide": hidden = t.l; lock = .3; model.hide(); global_position = t.l.stand; velocity = Vector3.ZERO; col.disabled = true; G.sfx("lever", global_position, -12, 1.6)
+		"hide":
+			for g in G.guards: if g.state == "alert" and g._los and g.global_position.distance_to(global_position) < 16.0: g.saw_in = t.l
+			hidden = t.l; lock = .3; model.hide(); global_position = t.l.stand; velocity = Vector3.ZERO; col.disabled = true; G.sfx("lever", global_position, -12, 1.6)
 		"unhide": hidden = null; lock = .25; model.show(); col.disabled = false; G.sfx("lever", global_position, -12, 1.4); G.noise(global_position, 3, "step", self)
 		"parrot": parrot_state = "wrist"; parrot.hide(); G.sfx("grab", global_position, -8)
 		"it": t.it.fn.call(t.it)
@@ -599,11 +603,27 @@ func _safe(dt):
 	if _calm_t > 1.5: _calm_t = 0; G.safe_pos = [G.checkpoint, global_position]
 func die():
 	if dead: return
-	dead = true; dragging = null; held = null; cover = null; G.stats.rewinds += 1; if G.checkpoint == 3: G.stats["cdeaths"] = G.stats.get("cdeaths", 0) + 1
+	dead = true; dragging = null; held = null; cover = null; G.stats.rewinds += 1; G.stats.time += 15.0; if G.checkpoint == 3: G.stats["cdeaths"] = G.stats.get("cdeaths", 0) + 1
 	pose.r_w = 0; pose.l_w = 0; pistol.hide(); arc.hide(); model.show(); machine.hide()
 	collapse(Vector3(-fwd().x, .1, -fwd().z) * .8); G.music(""); G.hush(self); G.hud.tape_end()
 
 # ---------------------------------------------------------------- visuals
+## whoever comes between the lens and her fades to a grain, so she is never lost behind a coat
+func _lens(e: Vector3, piv: Vector3, dt: float):
+	var bodies: Array = G.guards.duplicate(); if is_instance_valid(G.listener): bodies.append(G.listener)
+	for g in bodies:
+		var big: bool = g == G.listener; var rest := 1.7 if big else .95; var w := rest; var c: Vector3 = g.global_position + Vector3.UP * (1.5 if big else 1.2); var d := c.distance_to(e)
+		if d < 5.0 and not staged and g.state not in ["held", "seized", "down", "grab"]:
+			var ab := piv - e; var k: float = clampf((c - e).dot(ab) / maxf(ab.length_squared(), .01), 0, 1); if k < .9 and c.distance_to(e + ab * k) < (1.15 if big else .62): w = maxf(rest, d + (1.6 if big else 1.0))
+		elif d > 6.0 and g.near_f == rest: continue
+		g.near_f = move_toward(g.near_f, w, dt * 7.0); g.mesh.set_instance_shader_parameter("near_f", g.near_f)
+## raising your arm next to a wall: look over the shoulder that can see
+var _aimed := false
+func _best_side(piv: Vector3, b: Basis):
+	if aiming and not _aimed and not bot_slow:
+		var see := func(s: float) -> float: var o: Vector3 = piv + b.x * .55 * s; var h := ray(o, o - b.z * 9.0, 1); return 9.0 if h.is_empty() else o.distance_to(h.position)
+		var a: float = see.call(side); var z: float = see.call(-side); if a < 2.6 and z > a + 2.0 and ray(piv, piv - b.x * .7 * side, 1).is_empty(): side = -side
+	_aimed = aiming
 ## blend from a cutscene camera into the one you play with
 var _from = null; var _from_t := 0.0; var _from_len := 3.0
 func arrive(x: Transform3D, fov: float, secs: float): _from = [x, fov]; _from_t = 0; _from_len = secs
@@ -614,7 +634,7 @@ func _process(dt):
 	var gp := get_global_transform_interpolated().origin
 	if disguised: gp.y += .1
 	var rdt: float = G.rdt if G._k < 1.0 and (G.reflex_t > 0 or wheel) else dt; _look_idle += rdt; var run := moving > 3.4 and not aiming; var choking := _tk > 0; if choking: yaw = lerp_angle(yaw, _tk_yaw, 1 - exp(-7 * rdt)); pitch = lerpf(pitch, _st[2], 1 - exp(-6 * rdt))
-	cam_h = lerpf(cam_h, _st[4] if choking and _st.size() > 4 else .48 if prone else .98 if crouch else 1.52, 1 - exp(-9 * rdt)); cam_len = lerpf(cam_len, 1.65 if aiming else (_st[0] if choking else 3.9 if disguised else (2.0 if prone else (2.55 if G.is_indoors(gp) else 3.0 if crouch else 3.45 if run else 3.2))), 1 - exp(-(10.0 if aiming else 5.0) * rdt)); if cover == null: peek = move_toward(peek, 0, dt * 4)
+	cam_h = lerpf(cam_h, _st[4] if choking and _st.size() > 4 else .48 if prone else 1.14 if crouch else 1.52, 1 - exp(-9 * rdt)); cam_len = lerpf(cam_len, 1.65 if aiming else (_st[0] if choking else 3.9 if disguised else (2.0 if prone else (2.55 if G.is_indoors(gp) else 3.0 if crouch else 3.45 if run else 3.2))), 1 - exp(-(10.0 if aiming else 5.0) * rdt)); if cover == null: peek = move_toward(peek, 0, dt * 4)
 	cam_off = lerpf(cam_off, (.62 * side) if aiming else (_st[3] * side if choking else (.46 if not prone else .3) * side if absf(peek) < .05 else peek * 1.05), 1 - exp(-9 * rdt)); cam.fov = lerpf(cam.fov, 48.0 if aiming else (_st[1] if choking else 68.0 if run else 62.0), 1 - exp(-(11.0 if aiming else 4.0) * rdt))
 	if G.started and not G.hud.cine:
 		# the pivot trails the body a little, so starts, stops and steps have weight
@@ -636,6 +656,7 @@ func _process(dt):
 		shake = move_toward(shake, 0, dt * .8); _bob += dt * (1.2 + moving * 2.1); var sw := .003 + .0014 * moving + .002 * (pose.breath - 1.0); b = b * Basis.from_euler(Vector3(sin(_bob * 2.0) * sw * .7, sin(_bob) * sw * .6, sin(_bob) * sw * .5 + (sin(G.time * 31) * shake * .05 if G.shake_on else 0.0)))
 		var sk := Vector3(sin(G.time * 43), sin(G.time * 37 + 1), sin(G.time * 51 + 2)) * shake * .12 * float(G.shake_on); cam.global_transform = Transform3D(b, e + sk)
 		if _from != null: _swoop(rdt)
+		_lens(e, piv, dt); _best_side(piv, b)
 		if hidden == null and not disguised and not dead: model.visible = e.distance_to(piv) > (.50 if not prone else .72)
 	_reel += dt * (.6 + moving * .15); pose.reel = _reel
 	# VU meter on the back = health, flickers with the noise you make

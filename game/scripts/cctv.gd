@@ -10,6 +10,7 @@ func reach() -> float: return G.d(9.0, 13.0)
 func _physics_process(dt):
 	_n += 1; var live := alive and G.power; cone.visible = live
 	if not live: aware = 0; return
+	if global_position.z < -20.0: base = lerpf(base, -.25 if G.checkpoint == 2 and not G.pair_posted() else -.95, dt * .8)   # it turns to look at the fuss as well
 	model.rotation = Vector3(tilt, base + sin(G.time * .55) * sweep, 0); var P = G.player; var c: Vector3 = P.global_position + Vector3.UP * (.6 if P.crouch else 1.1); var o := global_position; var v := c - o
 	var s: bool = v.length() < reach() and G.grace <= 0 and P.hidden == null and not (P.disguised and P.moving < .2) and model.global_basis.z.angle_to(v) < deg_to_rad(23) and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o + v.normalized() * .4, c, 1)).is_empty()
 	aware = clampf(aware + (dt * G.d(.4, .55) if s else -dt * .5), 0, 1); cone.light_color = Color(.4, 1, .6).lerp(Color(1, .1, .05), aware)

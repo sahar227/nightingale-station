@@ -26,7 +26,7 @@ func route_to(q: Vector3) -> Array:
 	if o.size(): o.pop_front()
 	return o
 func goal_route() -> Array:
-	var p: Vector3 = P.global_position; var g = G.goal_pos()
+	var p: Vector3 = P.global_position; var g = gg()
 	if g == null: return []
 	if G.checkpoint == 3 and p.z > -22: return route_to(Vector3(-4, 0, -24.5))   # a person uses the door, whatever the dots say
 	if G.checkpoint == 3:
@@ -79,6 +79,14 @@ func hide_spot(from: Vector3, lo: float, hi: float, cover := true):
 func setm(m: String, t: float, d = null): mode = m; mt = t; dest = d; pts = route_to(d) if d != null else []
 func want(c: bool): if P.crouch != c and not P.prone and not P.busy() and P.hidden == null and not P.disguised: P.toggle_crouch()
 
+## the marked goal, plus the switchboard, which these bots would otherwise walk past
+func gg():
+	if G.checkpoint == 2 and G.pair_posted() and not G.boxed(P.global_position) and P.global_position.y < 4:
+		var b: Vector3 = G.level.BOARD + Vector3(0, 0, .4); if P.global_position.distance_to(b) < 1.3 and not M._paging: if G.tapes.is_empty(): G.add_tape("clear", "g1_clear")
+		if P.global_position.distance_to(b) < 1.3 and not M._paging: if G.tape_audio.get("come", "") != "s_order1": G.add_tape("come", "s_order1")
+		if P.global_position.distance_to(b) < 1.3 and not M._paging: G.tape_i = G.tapes.find("come"); M.page()
+		return b
+	return G.goal_pos()
 func play():
 	who = OS.get_environment("WHO"); if who == "": who = "careful"
 	Engine.time_scale = 8; Engine.physics_ticks_per_second = 480; Engine.max_physics_steps_per_frame = 80
@@ -200,7 +208,7 @@ func go(s: Dictionary, near, dt: float):
 			if in_cone(s, ahead(2.5)) or in_cone(s, ahead(4.5)): setm("wait", .8); return
 	if who == "panic" and G.checkpoint == 3 and s.ls == "scan": P.bot_dir = Vector3.ZERO; return
 	impatience = maxf(0, impatience - dt * .3); follow(dt, .4)
-	var gp = G.goal_pos()
+	var gp = gg()
 	if gp != null and flat(p).distance_to(flat(gp)) < 1.5: P.bot_dir = flat(gp - p).normalized() if flat(p).distance_to(flat(gp)) > .3 else Vector3(0, 0, -1)
 	if p.distance_to(lastp) > .6: lastp = p; still = 0
 	else:

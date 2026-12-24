@@ -24,7 +24,7 @@ func r_roof():
 	await sneak(Vector3(0, 0, 44)); await sneak(Vector3(5.75, 0, 9.9)); P.stance(false, false); await step_to(Vector3(5.75, 0, 9.6), .15, 3); await climb(Vector3(0, 0, -1)); await step_to(Vector3(6.1, 0, 8.6), .2, 3); await climb(Vector3(1, 0, 0)); await step_to(Vector3(9, 0, 9.0), .3, 5); await climb(Vector3(0, 0, -1))
 	await step_to(Vector3(-10, 0, 2), .4, 30); await step_to(Vector3(-10, 0, -11.2), .4, 20); await climb(Vector3(0, 0, -1)); await step_to(Vector3(-10, 0, -13), .3, 6); await wait(1); await step_to(Vector3(-10, 0, -15.5), .4, 6)
 func door_trick():
-	await sneak(Vector3(8.6, 0, 11.4), .3); print("    recorded ", await rec("pass", 90), " at ", int(G.stats.time), " ", G.tapes)
+	await sneak(Vector3(6.3, 0, 12.1), .3); print("    recorded ", await rec("pass", 90), " at ", int(G.stats.time), " ", G.tapes)
 	if tag == "trick": print("    whistle ", await rec("whistle", 40)); tape("whistle"); await wait(.6); G.dog.fetch(); use("dog"); print("    friend ", G.dog_friend, " t=", int(G.stats.time))
 	await until(func(): return G.guards.any(func(g): return g.rank == "serg" and (g.state == "down" or g.global_position.z > 24)) and G.level.voice_door.k <= 0, 60)
 	await sneak(Vector3(0, 0, 9.8), .2); tape("pass"); await until(func(): return G.level.voice_door.k > .95, 9); await walk(Vector3(0, 0, 5))

@@ -82,7 +82,7 @@ func x_hold(): # hold up the hall guard from behind when he walks south-north, c
 	else: P._find_target(); P.interact(); await until(func(): return g.state == "down", 4); out("takedown done in %.1f s %s" % [G.time - t0, g.state])
 func x_roofvoice(): pass
 func x_pass(): # record the sergeant from the shadows beside the door, no disguise
-	P.stance(true, false); G.checkpoint = 1; await tp(Vector3(8.6, .1, 11.4)); var t: float = G.time; var r := await rec("pass", 90); out("pass recorded %s after %.0f s, phase %s, maxaware %.2f" % [r, G.time - t, G.phase, amax])
+	P.stance(true, false); G.checkpoint = 1; await tp(Vector3(6.3, .1, 12.1)); var t: float = G.time; var r := await rec("pass", 90); out("pass recorded %s after %.0f s, phase %s, maxaware %.2f" % [r, G.time - t, G.phase, amax])
 	if r: await until(func(): return G.guards[1].global_position.z > 25 and G.level.voice_door.k <= 0, 60); await sneak(Vector3(0, 0, 9.8)); tape("pass"); var o := await until(func(): return G.level.voice_door.k > .9, 9); await walk(Vector3(0, 0, 5)); out("inside %s after %.0f s phase %s aware %.2f" % [G.is_indoors(P.global_position), G.time - t, G.phase, amax])
 func x_combo(): # Parrot in the ring + lullaby + cargo lever
 	G.checkpoint = 3; solo(["listener"]); P.stance(true, false); await tp(Vector3(-4, .1, -23.2)); var t: float = G.time; var L = G.listener; var ring := Vector3(-1.6, 0, -36.5)

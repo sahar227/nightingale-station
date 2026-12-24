@@ -2,7 +2,7 @@ class_name Actor extends CharacterBody3D
 ## Shared character plumbing: model, clips, footsteps. Models face +Z.
 const SPEED := {"walk": 1.26, "walk2": 1.20, "run": 2.85, "run2": 2.73, "sneak": .89, "creep": 1.10, "creep2": 1.27, "stealth": .46, "limp": .63, "crawl": .95, "crouch": 1.8, "stride": 2.04, "drag": .80}
 var model: Node3D; var skel: Skeleton3D; var ap: AnimationPlayer; var pose: PoseMod; var mesh: MeshInstance3D
-var clip := ""; var facing := 0.0; var _acc := 0.0; var col: CollisionShape3D; var cap: CapsuleShape3D
+var near_f := .95; var clip := ""; var facing := 0.0; var _acc := 0.0; var col: CollisionShape3D; var cap: CapsuleShape3D
 static var _packed := {}
 
 func setup(name_: String, sc := 1.0, rad := .32, h := 1.75):
@@ -10,7 +10,7 @@ func setup(name_: String, sc := 1.0, rad := .32, h := 1.75):
 	model = _packed[name_].instantiate(); add_child(model); model.scale = Vector3.ONE * sc; Mats.apply(model)
 	ap = model.find_child("AnimationPlayer", true, false); skel = model.find_child("Skeleton3D", true, false); mesh = skel.find_children("*", "MeshInstance3D", true, false)[0]
 	if Lite.on(): Lite.proxy(mesh, name_)
-	mesh.extra_cull_margin = 2.0; mesh.set_instance_shader_parameter("rim_e", {"wren": .16, "guard": .10, "tallow": .08}.get(name_, .1))   # storm light catching the edges, so nobody is black on black
+	mesh.extra_cull_margin = 2.0; mesh.set_instance_shader_parameter("rim_e", {"wren": .16, "guard": .19, "tallow": .08}.get(name_, .1)); near_f = 1.7 if name_ == "tallow" else .95; mesh.set_instance_shader_parameter("near_f", near_f)   # storm light catching the edges, so nobody is black on black
 	for a in ap.get_animation_list():
 		if a not in ["fall", "getup", "drink", "duck"]: ap.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	pose = PoseMod.new(); skel.add_child(pose); pose.body = self; pose.seed_ = randf() * 9

@@ -19,7 +19,7 @@ static func save_settings():
 	c.save(PATH)
 static func volumes():
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(G.vol, .0001))); AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(G.vol_music, .0001)))
-const RUN := ["checkpoint", "tapes", "tape_audio", "tape_i", "darts", "coins", "logs", "dog_friend", "feeds", "chatted", "stats", "said", "tips"]
+const RUN := ["checkpoint", "tapes", "tape_audio", "tape_i", "darts", "coins", "logs", "dog_friend", "feeds", "chatted", "paged", "stats", "said", "tips"]
 static func save_run():
 	if not on: return
 	var c := _cfg(); var d := {}

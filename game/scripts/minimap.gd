@@ -38,8 +38,12 @@ func _route():
 		var p := Vector2(a.x, a.z); var bi := 0; for i in BOARDS.size(): if BOARDS[i].distance_to(p) < BOARDS[bi].distance_to(p): bi = i
 		pts.append(p); for i in range(mini(bi + (1 if bi % 2 == 0 else 0), BOARDS.size() - 1), BOARDS.size()): pts.append(BOARDS[i])
 		return
+	if G.checkpoint == 1 and a.z > 24.0 and absf(a.x) < 14.0 and g.z < 20.0: # round the side of the sergeant's walk, not up the middle of it
+		for v in NavigationServer3D.map_get_path(P.get_world_3d().navigation_map, a, SIDE, true): pts.append(Vector2(v.x, v.z))
+		a = SIDE
 	for v in NavigationServer3D.map_get_path(P.get_world_3d().navigation_map, a, g, true): pts.append(Vector2(v.x, v.z))
 	pts.append(Vector2(g.x, g.z))
+const SIDE := Vector3(-8.5, 0, 24.0)
 func _near(a: Vector3) -> float:
 	var b := 99.0
 	for q in BOARDS: b = minf(b, q.distance_to(Vector2(a.x, a.z)))
@@ -61,6 +65,12 @@ func _fan(sp, n, o: Vector3, f: Vector3, a: float, r: float):
 	for i in 13: var d := f.rotated(Vector3.UP, a - a * i / 6.0); var h: Dictionary = sp.intersect_ray(PhysicsRayQueryParameters3D.create(o + d * .3, o + d * r, 1)); L.append(h.position if h else o + d * r)
 	fans[n] = L
 func m(v: Vector3) -> Vector2: return _x * Vector2(v.x, v.z)
+## a stretch of the way somebody is looking at right now: those dots turn amber
+func _watched(w: Vector2) -> bool:
+	for g in G.guards:
+		if g.state in ["down", "sleep", "held"] or absf(g.global_position.y - P.global_position.y) > 2.5: continue
+		var v := w - Vector2(g.global_position.x, g.global_position.z); if v.length() < 11.0 and (v.length() < 1.5 or Vector2(g.fwd().x, g.fwd().z).dot(v.normalized()) > .72): return true
+	return false
 func _draw():
 	if not is_instance_valid(P): return
 	var C := Vector2(R, R); var sc := R / span; var me := Vector2(P.global_position.x, P.global_position.z); _x = Transform2D(P.yaw, Vector2(sc, sc), 0, C) * Transform2D(0, -me)
@@ -77,7 +87,7 @@ func _draw():
 		var acc := 0.0
 		for i in pts.size() - 1:
 			var a := pts[i]; var L := a.distance_to(pts[i + 1])
-			while acc < L: draw_circle(_x * a.lerp(pts[i + 1], acc / L), 2.0, Color(GO, .75)); acc += span * .062
+			while acc < L: var w := a.lerp(pts[i + 1], acc / L); var hot := _watched(w); draw_circle(_x * w, 3.0 if hot else 2.0, Color(AMB, .95) if hot else Color(GO, .75)); acc += span * .062
 			acc -= L
 	for l in G.level.lockers: if l.pos.distance_to(P.global_position) < span * 1.4: draw_rect(Rect2(m(l.pos) - Vector2(3.5, 3.5), Vector2(7, 7)), Color(.45, .7, 1, .9), false, 1.5)
 	for i in G.level.logs_at: if "log%d" % i not in G.logs and G.level.logs_at[i].distance_to(P.global_position) < span * 1.4: var q := m(G.level.logs_at[i]); draw_circle(q, 4.5, AMB, false, 2); draw_circle(q, 1.5, AMB)   # Dr. Hale's tapes
@@ -88,7 +98,7 @@ func _draw():
 		if g.state == "down": if not g.stashed: draw_line(p + Vector2(-4, -4), p + Vector2(4, 4), Color(INK, .5), 2); draw_line(p + Vector2(4, -4), p + Vector2(-4, 4), Color(INK, .5), 2)
 		if g.state == "down": continue
 		var col := RED if g.state == "alert" else (AMB if g.state in ["curious", "search", "wakebody"] else INK)
-		if g.state not in ["sleep", "held", "seized"]: _cone(g, col)
+		if g.state not in ["sleep", "held", "seized"] and (G.easy or d < 9.0 or g.state != "patrol" or g._los): _cone(g, col)   # Normal: you see where he looks only when you see him
 		draw_circle(p, 5, Color(.45, .5, .55) if g.state in ["sleep", "held"] else col)
 	if is_instance_valid(G.dog): draw_circle(m(G.dog.global_position), 3.5, GO if G.dog.friend else AMB)
 	for k in get_tree().get_nodes_in_group("cctv"): if k.alive and G.power: _cone(k, Color(.4, 1, .6))

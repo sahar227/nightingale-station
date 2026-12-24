@@ -84,8 +84,20 @@ func _paint():
 	_strip(Vector2(-30, 56.9), Vector2(-3.4, 56.9), .18); _strip(Vector2(3.4, 56.9), Vector2(29.5, 56.9), .18)
 	for q in [[-8, 42.2, "A 1"], [-15.2, 33.6, "A 2"], [-16.6, 17.6, "B 4"], [12.5, 28.9, "C 2"], [14.4, 19.0, "C 5"], [7.8, 37.6, "D 1"], [0, 21.0, "SLOW"], [0, 40.5, "QUIET\nZONE"]]:
 		var l := Label3D.new(); l.text = q[2]; l.font_size = 128; l.pixel_size = .0075 if q[2].length() < 4 else .0080; l.position = Vector3(q[0], .02, q[1]); l.rotation = Vector3(-PI / 2, 0, 0); l.modulate = Color(.42, .42, .38, .34); l.outline_size = 0; l.shaded = true; l.double_sided = false; L.world.add_child(l)
+## a channel buoy the last storm threw over the wall. Its lamp never got the news
+func _buoy(p: Vector3, lean: Vector3):
+	var n := Node3D.new(); n.position = p; n.rotation = lean; L.world.add_child(n); var red := Mats.paint(Color(.46, .055, .04), .5, .45); var wt := Mats.paint(Color(.55, .55, .50), .5, .45); var st := Mats.get_mat("darkmetal")
+	var cyl := func(y: float, h: float, r0: float, r1: float, m: Material): var mi := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = r1; c.bottom_radius = r0; c.height = h; c.radial_segments = 20; c.rings = 1; mi.mesh = c; mi.material_override = m; mi.position = Vector3(0, y, 0); n.add_child(mi)
+	cyl.call(.05, .7, .7, 1.45, red); cyl.call(.62, .46, 1.45, 1.45, red); cyl.call(.62, .10, 1.52, 1.52, st); cyl.call(.95, .22, 1.40, .85, wt); cyl.call(3.35, .12, .50, .50, st); cyl.call(3.55, .30, .16, .16, st); cyl.call(2.2, .46, .20, .30, Mats.paint(Color(.36, .26, .08), .3, .5))
+	for k in 4:
+		var a := k * PI / 2 + .4; var c0 := Vector3(cos(a) * .82, 1.0, sin(a) * .82); var c1 := Vector3(cos(a) * .42, 3.35, sin(a) * .42); var c2 := Vector3(cos(a + PI / 2) * .42, 3.35, sin(a + PI / 2) * .42)
+		for q in [[c0, c1], [c0.lerp(c1, .45), c0.lerp(c1, .45).rotated(Vector3.UP, PI / 2)], [c0, c2]]:
+			var v: Vector3 = q[1] - q[0]; var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(.06, .06, v.length()); mi.mesh = bm; mi.material_override = red; mi.transform = Transform3D(Basis.looking_at(v.normalized(), Vector3.RIGHT), (q[0] + q[1]) / 2); n.add_child(mi)
+	var top: Vector3 = p + n.basis * Vector3(0, 3.85, 0); ball(top, .16, blink); var o := OmniLight3D.new(); o.position = top + Vector3(0, .1, 0); o.omni_range = 7.5; o.light_color = Color(1, .22, .10); o.light_energy = 1.1; o.shadow_enabled = false; L.world.add_child(o)
+	L._col(n, Vector3(2.5, 1.9, 2.5), 1, Vector3(0, .6, 0)); L.cable(p + n.basis * Vector3(1.2, .3, 0), p + Vector3(3.6, .05, 1.4), .02, .05)
 ## the flooded court is an ear: dishes that still listen
 func court():
+	_buoy(Vector3(-2.0, .15, -45.6), Vector3(.20, .5, -.26))
 	for d in [[Vector3(15.6, -.25, -28.4), 2.3, 2.5], [Vector3(10.6, -.25, -52.6), 2.0, .5], [Vector3(-9.0, -.25, -38.6), 1.9, .9], [Vector3(-17.4, -.25, -33.4), 1.6, -.6]]:
 		L.put("dish", d[0], d[2], false, d[1]); var n := Node3D.new(); n.position = d[0]; L.world.add_child(n); L._col(n, Vector3(.55 * d[1], 3.0, .55 * d[1]), 1, Vector3(0, 1.5, 0)); L.box(d[0] + Vector3(0, .12, 0), Vector3(1.0 * d[1], .5, 1.0 * d[1]), L.m_conc, true, 1, d[2])
 		ball(d[0] + Vector3(0, 3.25 * d[1], 0), .09, blink)

@@ -4,7 +4,9 @@ uniform sampler2D alb:source_color,filter_linear_mipmap_anisotropic; uniform sam
 uniform vec3 tint:source_color=vec3(.5); uniform float use_col=1.0; uniform float scale=4.0; uniform float rough=.8; uniform float metal=0.0; uniform float nscale=1.0; uniform vec3 wear_col:source_color=vec3(.6); uniform float wear=0.0; uniform float wear_metal=0.0; uniform vec3 grime_col:source_color=vec3(.035,.030,.022); uniform float grime=.6; uniform float coat=0.0; uniform float sheen=0.0; uniform float wet=.5; instance uniform float rim_e=0.0; uniform vec3 rim_col:source_color=vec3(.62,.80,1.0);
 varying vec3 wn;
 void vertex(){wn=(MODEL_MATRIX*vec4(NORMAL,0.0)).xyz;}
+instance uniform float near_f=.95;
 void fragment(){
+	float nd=length(VERTEX); if(nd<near_f&&fract(52.9829189*fract(dot(floor(FRAGCOORD.xy),vec2(.06711056,.00583715))))>smoothstep(near_f*.42,near_f,nd)) discard;   // whoever stands in the lens dissolves
 	vec2 u=UV*scale; float n1=texture(noise,UV*.9).r, n2=texture(noise,UV*vec2(3.1,.45)+.37).r, n3=texture(noise,UV*5.0).r;
 	vec3 t=texture(alb,u).rgb; float l=dot(t,vec3(.333)); vec3 a=mix(vec3(mix(1.0,l*2.2,.35)),t*1.25,use_col)*tint; a*=.70+.62*n1; float r=clamp(texture(rgh,u).r*rough*(.78+.45*n2),.08,1.0); float m=metal;
 	float w=smoothstep(.35,.95,(1.0-COLOR.g)*1.25+(n3-.5)*.8)*wear; a=mix(a,wear_col*(.7+.5*n3),w); m=mix(m,wear_metal,w); r=mix(r,.38,w);

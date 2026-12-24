@@ -19,7 +19,7 @@ func tip(id: String, t: String, cond = null, urgent := false):
 		tipq.append(e)
 const TIP := 7.5
 func _tipstep(dt):
-	if tipq.is_empty(): return
+	if tipq.is_empty() or _talking() and tipq[0].id not in ["alert", "call", "move", "crouch", "ears"]: return   # nobody reads two things at once
 	G.tips[tipq[0].id] = true; tip_t -= dt   # only counts as seen once it is on screen
 	if tip_t <= 0 or tip_t < TIP - 1.8 and tipq[0].c != null and not tipq[0].c.call():
 		tipq.pop_front(); tip_t = TIP
@@ -208,7 +208,7 @@ func _draw():
 	match mode:
 		"title": _title(S)
 		"play": _play(S, m)
-		"dead": tx(Vector2(0, m.y - 6), "TAPE ENDS", 110, RED, 1, S.x, FB); tx(Vector2(0, m.y + 44), "<<  rewinding to %s" % G.d("your last quiet moment", "the last mark"), 28, INK, 1, S.x); tx(Vector2(0, m.y - 124), G.cause, 32, AMB, 1, S.x)
+		"dead": tx(Vector2(0, m.y - 6), "TAPE ENDS", 110, RED, 1, S.x, FB); tx(Vector2(0, m.y + 44), "<<  rewinding to %s" % G.d("your last quiet moment", "the last mark"), 28, INK, 1, S.x); tx(Vector2(0, m.y - 124), G.cause, 32, AMB, 1, S.x); tx(Vector2(0, m.y + 84), "+15 seconds on the clock", 22, Color(INK, .6), 1, S.x)
 		"pause": c.draw_rect(Rect2(Vector2.ZERO, S), Color(.0, .01, .02, .66)); tx(Vector2(118, 200), "PAUSED" if page == "main" else page.to_upper(), 84, INK, 0, -1, FB); _menu(Vector2(120, 290), S); if page == "main": tx(Vector2(120, S.y - 90), obj, 28, AMB)
 		"rank": _rank(S)
 	if cine and mode != "rank":
@@ -216,14 +216,17 @@ func _draw():
 		if mode == "play" and G.started: keyed(Vector2(S.x - 200, S.y - h * .38), "[SPACE]  Skip", 22, Color(INK, .55), false, F)
 	if fade > 0 and mode != "rank": c.draw_rect(Rect2(Vector2.ZERO, S), Color(0, 0, 0, fade))
 	if mode in ["play", "end", "dead"]: _subs(S, m)
+## a line that was cut off takes its words with it
+func _live(q) -> bool: return q != null and G.time <= q.e and not (G._cur != "" and G.lines.has(G._cur) and q.t == G.lines[G._cur].t and not G._radio.playing and G.time - q.b > .3 and G.time < q.e - .6)
+func _talking() -> bool: return subs.any(_live)
 func _subs(S: Vector2, m: Vector2):
 	var y0 := S.y * (.965 if cine else .86)
 	for q in subs:
-		if q == null or G.time > q.e: continue
-		var a := clampf(minf((G.time - q.b) * 7, (q.e - G.time) * 4), 0, 1); var w := minf(1060, S.x - 200); var ts := F.get_multiline_string_size(q.t, 1, w, 32); var y := y0 - ts.y; var bw := maxf(ts.x, 90) + 60
+		if not _live(q): continue
+		var a := clampf(minf((G.time - q.b) * 7, (q.e - G.time) * 4), 0, 1); var w := minf(1180, S.x - 200); var ts := F.get_multiline_string_size(q.t, 1, w, 36); var y := y0 - ts.y; var bw := maxf(ts.x, 90) + 60
 		panel(Rect2(m.x - bw / 2, y - 60, bw, ts.y + 46), Color(0, 0, 0, snappedf(.55 * a, .05)), 8)
-		tx(Vector2(0, y - 36), q.w, 20, Color(AMB if q.w in OVER else GO if q.w == "PARROT" else Color(.75, .8, .86), a), 1, S.x, FB)
-		c.draw_multiline_string(F, Vector2(m.x - w / 2, y + 2), q.t, 1, w, 32, -1, Color(0, 0, 0, .8 * a)); c.draw_multiline_string(F, Vector2(m.x - w / 2, y), q.t, 1, w, 32, -1, Color(INK, a)); y0 = y - 70
+		tx(Vector2(0, y - 38), q.w, 22, Color(AMB if q.w in OVER else GO if q.w == "PARROT" else Color(.75, .8, .86), a), 1, S.x, FB)
+		c.draw_multiline_string(F, Vector2(m.x - w / 2, y + 2), q.t, 1, w, 36, -1, Color(0, 0, 0, .8 * a)); c.draw_multiline_string(F, Vector2(m.x - w / 2, y), q.t, 1, w, 36, -1, Color(INK, a)); y0 = y - 70
 func _kn(i: int) -> String:
 	if Pad.using: return "[~%s]" % KEYS[i][2]
 	var k: String = KEYS[i][0]; if k == "WASD": return "[%s]" % "".join([KEY_W, KEY_A, KEY_S, KEY_D].map(func(q): return Pad.kname(Pad.keys.get(q, q))))
@@ -305,12 +308,13 @@ func _banner(S: Vector2, t: String, sub: String, col: Color, k := -1.0):
 	var y := 128.0; grad(Rect2(S.x * .22, y, S.x * .28, 62), Color(col, 0), Color(col.darkened(.72), .78), true); grad(Rect2(S.x * .5, y, S.x * .28, 62), Color(col.darkened(.72), .78), Color(col, 0), true)
 	tx(Vector2(0, y + 45), t, 44, col, 1, S.x, FB); if k >= 0: c.draw_rect(Rect2(S.x / 2 - 170 * k, y + 62, 340 * k, 3), col)
 	if sub != "": tx(Vector2(0, y + 94), sub, 25, INK, 1, S.x)
+func _want_voice(P) -> bool: return P.rec_src != null and P.hidden == null and G.reflex_t <= 0 and (P.rec_src.kind not in G.tapes or P.rec_src.id == "s_order1" and G.tape_audio.get("come", "") != "s_order1")
 func _play(S: Vector2, m: Vector2):
 	var P = G.player
 	if not is_instance_valid(P) or cine or P.staged: return
 	if story:
 		var ol := obj.split("\n"); for i in ol.size(): tx(Vector2(70, 84 + i * 34), ol[i], 27, Color(INK, .9))
-		for it in G.level.inter: if it.on and it.has("tag"): var q = _head(P.cam, it.pos + Vector3.UP * .75, S); if q != null and P.prompt == "": tx(q + Vector2(-120, 0), it.tag, 24, Color(AMB, .95), 1, 240, FB); c.draw_line(q + Vector2(0, 10), q + Vector2(0, 34), Color(AMB, .8), 2)
+		for it in G.level.inter: if it.on and it.has("tag"): var q = _head(P.cam, it.pos + Vector3.UP * it.get("up", .75), S); if q != null and P.prompt == "": tx(q + Vector2(-120, 0), it.tag, 24, Color(AMB, .95), 1, 240, FB); c.draw_line(q + Vector2(0, 10), q + Vector2(0, 34), Color(AMB, .8), 2)
 		if G._radio.playing: keyed(Vector2(S.x - 200, 84), "[SPACE]  Skip", 22, Color(INK, .5), false, F)
 		if P.prompt != "": keyed(Vector2(m.x, S.y * .62), P.prompt, 34, INK, true)
 		return
@@ -318,8 +322,8 @@ func _play(S: Vector2, m: Vector2):
 		var k: float = G.reflex_t / G.reflex_len; c.draw_arc(m, 330, -PI / 2, -PI / 2 + TAU * k, 90, Color(RED, .55), 3, true); _banner(S, "SPOTTED", _spot_say(P, S), RED, k)
 	grad(Rect2(0, S.y - 170, S.x, 170), Color(0, 0, 0, 0), Color(0, 0, 0, .42)); grad(Rect2(0, 0, S.x, 130), Color(0, 0, 0, .34), Color(0, 0, 0, 0))
 	var hot: bool = G.phase == "alert" or G.reflex_t > 0 or caller_on() or P.words != null
-	if tipq.size() and help_t <= 0 and G.reflex_t <= 0 and not (hot and tipq[0].id not in ["alert", "call"]): # hint card
-		var a := clampf(minf(tip_t, TIP - tip_t) * 4, 0, 1); var t := Pad.text(tipq[0].t); var ts := F.get_multiline_string_size(t, 0, 420, 27); c.draw_set_transform(Vector2(0, 24 if obj.contains("\n") else 0)); panel(Rect2(48, 122, 462, ts.y + 30), Color(.015, .025, .035, snappedf(.74 * a, .06)), 6); c.draw_rect(Rect2(48, 128, 4, ts.y + 18), Color(AMB, a)); _wrapk(Vector2(70, 160), tipq[0].t, 27, Color(INK, a), 420); c.draw_set_transform(Vector2.ZERO)
+	if tipq.size() and help_t <= 0 and G.reflex_t <= 0 and not (hot and tipq[0].id not in ["alert", "call"]) and not (_talking() and tipq[0].id not in ["alert", "call", "move", "crouch", "ears"]): # hint card
+		var a := clampf(minf(tip_t, TIP - tip_t) * 4, 0, 1); var t := Pad.text(tipq[0].t); var ts := F.get_multiline_string_size(t, 0, 470, 30); c.draw_set_transform(Vector2(0, 24 if obj.contains("\n") else 0)); panel(Rect2(48, 122, 512, ts.y + 34), Color(.015, .025, .035, snappedf(.74 * a, .06)), 6); c.draw_rect(Rect2(48, 128, 4, ts.y + 18), Color(AMB, a)); _wrapk(Vector2(70, 162), tipq[0].t, 30, Color(INK, a), 470); c.draw_set_transform(Vector2.ZERO)
 	# somewhere to put him: nearest free locker, nearest edge
 	if P.dragging != null and is_instance_valid(G.level):
 		var spots := []; var ls: Array = G.level.lockers.filter(func(l): return l.body == null and absf(l.pos.y - P.global_position.y) < 1.5 and G.is_indoors(l.pos) == G.is_indoors(P.global_position))
@@ -350,30 +354,30 @@ func _play(S: Vector2, m: Vector2):
 	elif G.phase == "search": _banner(S, "THEY ARE SEARCHING", "", AMB, clampf(G.phase_t / G.d(9.0, 24.0), 0, 1))
 	elif G.radio_check != null and G.radio_check.asked: _banner(S, "CONTROL WANTS AN ANSWER   %d" % ceili(G.radio_check.t), Pad.text("play an ALL CLEAR tape [V]" if "clear" in G.tapes else "record someone saying all clear, or get away from the body"), AMB, clampf(G.radio_check.t / G.d(30.0, 15.0), 0, 1))
 	elif heldg != null: _banner(S, "HELD UP" if heldg.cover_t > 2.4 else "KEEP HIM COVERED   %.1f" % heldg.cover_t, "step in close" if not heldg.robbed else "he will talk: hold the recorder on him", AMB if heldg.cover_t > 1.4 else RED)
-	var py := S.y * .665
+	var py := S.y * (.565 if subs.all(_live) else .64)
 	if G.level.crank.on: c.draw_arc(m + Vector2(0, 60), 34, 0, TAU, 48, Color(0, 0, 0, .5), 9, true); c.draw_arc(m + Vector2(0, 60), 34, -PI / 2, -PI / 2 + TAU * G.level.crank.k, 48, AMB, 6, true); tx(Vector2(0, S.y * .5 + 122), "CRANKING", 22, AMB, 1, S.x, FB)
-	if P.prompt != "" and not G.level.crank.on: keyed(Vector2(m.x, py), P.prompt, 32, INK, true)
+	if P.prompt != "" and not G.level.crank.on and not P.recording and not _want_voice(P): keyed(Vector2(m.x, py), P.prompt, 32, INK, true)
 	elif P.hint_low: keyed(Vector2(m.x, py), "[X]  Crawl through", 30, INK, true)
 	elif P.cover != null: keyed(Vector2(m.x, py), "[F]  Knock", 24, Color(INK, .7), true)
 	if P.words != null:
 		if P.recording: tx(Vector2(0, S.y * .60), "STEALING HIS VOICE", 32, RED, 1, S.x, FB); c.draw_rect(Rect2(m.x - 120, S.y * .60 + 14, 240 * P.rec_t / .9, 4), RED)
 		else: keyed(Vector2(m.x, S.y * .60), "[HOLD R]  Steal his last words", 30, AMB, true)
 	elif P.recording:
-		var ok: bool = P.rec_src != null; tx(Vector2(0, S.y * .60), "REC" if ok else "NO VOICE IN RANGE", 30, RED if ok else Color(INK, .7), 1, S.x, FB)
+		var ok: bool = P.rec_src != null; tx(Vector2(0, S.y * .60), "REC" if ok else "GOT IT" if G.time - P.rec_got < 2.5 else ("TOO LATE. HE WILL SAY IT AGAIN" if G.time - P.rec_seen < 3.0 else "NO VOICE IN RANGE"), 30, RED if ok else Color(INK, .7), 1, S.x, FB)
 		if ok: for i in 40: var h := absf(sin(G.time * 13 + i * 1.7) * sin(G.time * 7.3 + i * .6)) * 30 + 3; c.draw_rect(Rect2(m.x - 160 + i * 8, S.y * .60 + 32 - h / 2, 4, h), RED if i / 40.0 < P.rec_t / .9 else Color(1, 1, 1, .25))
-	elif P.rec_src != null and P.hidden == null and G.reflex_t <= 0: keyed(Vector2(m.x, S.y * .60), "[HOLD R]  Steal " + G.tape_name(P.rec_src.kind).to_lower(), 28, Color(AMB, .75 + .25 * sin(G.time * 7)), true)
+	elif _want_voice(P): keyed(Vector2(m.x, S.y * .60), "[HOLD R]  Steal " + ("the sergeant's order" if P.rec_src.id == "s_order1" else G.tape_name(P.rec_src.kind).to_lower()), 28, Color(AMB, .75 + .25 * sin(G.time * 7)), true)
 	if P.aiming:
 		var rc := INK if P.tool != 0 or P.aim_on == 0 else (AMB if P.aim_on == 1 else RED); c.draw_circle(m, 2.6, rc); c.draw_arc(m, 12.0 if P.aim_on < 2 else 9.0, 0, TAU, 32, Color(rc, .6 if P.aim_on == 0 else 1.0), 1.5 if P.aim_on == 0 else 2.5, true)
 		if P.tool == 0 and P.aim_on == 1: tx(m + Vector2(-100, 44), "body: stuns him", 19, Color(AMB, .8), 1, 200)
 	if G.time - hitmark < .28: var hk: float = 1 - (G.time - hitmark) / .28; for a in 4: var dv := Vector2.from_angle(PI / 4 + a * PI / 2); c.draw_line(m + dv * (9 + 6 * hk), m + dv * (20 + 8 * hk), Color(RED if hithead else INK, hk), 3, true)
 	_kit(S)
 	if P.wheel: _tapes(S, m)
-	var oa := (clampf(8 - (G.time - obj_t), .0, 1) * .5 + .5) * (0.0 if hot else 1.0); c.draw_rect(Rect2(52, 52, 4, 50), Color(AMB, oa)); tx(Vector2(70, 70), "OBJECTIVE", 18, Color(AMB, oa), 0, -1, FB); var ol := obj.split("\n"); keyed(Vector2(70, 98), ol[0], 27, Color(INK, oa), false, F); if ol.size() > 1: keyed(Vector2(70, 126), ol[1], 22, Color(INK, oa * .75), false, F)
+	var oa := (clampf(8 - (G.time - obj_t), .0, 1) * .25 + .75) * (0.0 if hot else 1.0); c.draw_rect(Rect2(52, 52, 4, 50), Color(AMB, oa)); tx(Vector2(70, 70), "OBJECTIVE", 18, Color(AMB, oa), 0, -1, FB); var ol := obj.split("\n"); keyed(Vector2(70, 98), ol[0], 32, Color(INK, oa), false, F); if ol.size() > 1: keyed(Vector2(70, 130), ol[1], 28, Color(INK, oa * .9), false, F)
 	var ty := 348.0 if map != null and map.on else 170.0
 	for t in toasts.duplicate():
 		if hot and G.time - t[1] < 4 and t[0].begins_with("TAPE MARKED"): t[1] += get_process_delta_time(); continue
 		var a := clampf(5.0 - (G.time - t[1]), 0, 1) * clampf((G.time - t[1]) * 8, 0, 1); if G.time - t[1] > 5.0: toasts.erase(t); continue
-		var ls: PackedStringArray = Pad.text(t[0]).split("\n"); var sl := (1 - clampf((G.time - t[1]) * 6, 0, 1)) * 30; for i in ls.size(): tx(Vector2(S.x - 652 + sl, ty), ls[i], 32 if i == 0 else 24, Color(AMB if i == 0 else INK, a), 2, 600, FB if i == 0 else F); ty += 32
+		var ls: PackedStringArray = Pad.text(t[0]).split("\n"); var sl := (1 - clampf((G.time - t[1]) * 6, 0, 1)) * 30; for i in ls.size(): tx(Vector2(S.x - 652 + sl, ty), ls[i], 34 if i == 0 else 27, Color(AMB if i == 0 else INK, a), 2, 600, FB if i == 0 else F); ty += 32
 		ty += 12
 	if help_t > 0:
 		var a := minf(1, help_t); panel(Rect2(48, 122, 560, 40 + KEYS.size() * 36), Color(.015, .025, .035, snappedf(.8 * a, .08)), 8); for i in KEYS.size(): var q := Vector2(70, 164 + i * 36); keyed(q, _kn(i), 21, Color(AMB, a)); tx(q + Vector2(170, 0), KEYS[i][1], 23, Color(INK, a))
@@ -404,13 +408,15 @@ func _kit(S: Vector2):
 	if P.disguised: hint = "STAY STILL, YOU ARE A VENDING MACHINE   [4] unfold"
 	if _tool > 0: keyed(Vector2(54, y - 52), hint, 23, Color(INK, clampf(_tool, 0, 1)), false, FB)
 	if G.tapes.size(): # the cassette
-		var r := Rect2(x + 14, y - 36, 300, 58); panel(r, Color(.05, .045, .04, .82), 6, Color(1, 1, 1, .16), 1); var k: String = G.cur_tape(); var spin: float = P._reel * 2.0
+		var r := Rect2(x + 14, y - 36, 326, 60); panel(r, Color(.05, .045, .04, .82), 6, Color(1, 1, 1, .16), 1); var k: String = G.cur_tape(); var spin: float = P._reel * 2.0
 		for e in [r.position + Vector2(26, 29), r.position + Vector2(62, 29)]:
 			c.draw_circle(e, 14, Color(INK, .16)); c.draw_circle(e, 13, Color(INK, .75), false, 2, true); for j in 3: c.draw_line(e + Vector2.from_angle(spin + j * TAU / 3) * 4, e + Vector2.from_angle(spin + j * TAU / 3) * 11, Color(INK, .75), 2.5, true)
-		tx(r.position + Vector2(88, 27), G.tape_name(k), 23, AMB, 0, 206, FB); keyed(r.position + Vector2(88, 49), "[V] play   [Q] next  %d/%d" % [G.tape_i % G.tapes.size() + 1, G.tapes.size()], 17, Color(INK, .75), false, F)
+		tx(r.position + Vector2(88, 27), G.tape_name(k), 25, AMB, 0, 232, FB); keyed(r.position + Vector2(88, 49), "[V] play   [Q] next  %d/%d" % [G.tape_i % G.tapes.size() + 1, G.tapes.size()], 20, Color(INK, .75), false, F)
 	# how visible, how loud
 	vuv = lerpf(vuv, clampf(P.last_noise / 12.0, 0, 1), .3); var bx := S.x - 330; var va := .5 + .5 * _busy; var lit: bool = P.exposure > .45; var word := "HIDDEN" if P.hidden != null or P.disguised else ("IN THE LIGHT" if lit else ("DIM" if P.exposure > .22 else "IN THE DARK"))
-	tx(Vector2(bx, y - 22), word, 22, Color(AMB if lit else (INK if P.exposure > .22 else GO), va), 0, -1, FB)
+	var near: bool = P.hidden == null and not P.disguised and G.guards.any(func(g): return g._los and g.state not in ["down", "sleep", "held"] and g.aware > .04 and g.global_position.distance_to(P.global_position) < 9.0)
+	if near and not lit: word = "TOO CLOSE TO HIDE"
+	tx(Vector2(bx, y - 22), word, 22, RED if near else Color(AMB if lit else (INK if P.exposure > .22 else GO), va), 0, -1, FB)
 	c.draw_rect(Rect2(bx, y - 12, 278, 6), Color(1, 1, 1, .14)); c.draw_rect(Rect2(bx, y - 12, 278 * clampf(P.exposure, 0, 1), 6), Color(AMB if lit else INK, va))
 	for i in 56: var t := i / 56.0; var amp := vuv * 13.0 * absf(sin(i * .9 + G.time * 21) * sin(i * .37 - G.time * 13)) + .8; c.draw_line(Vector2(bx + i * 5, y + 10 - amp), Vector2(bx + i * 5, y + 10 + amp), Color(RED if vuv > .7 else (AMB if vuv > .35 else INK), va * (.35 + .65 * minf(1, vuv * 3))), 2)
 	if G.power and P.global_position.distance_to(G.level.generator_pos) < 7.5: tx(Vector2(bx, y - 48), "MASKED BY THE GENERATOR", 20, AMB, 0, -1, FB)
@@ -428,7 +434,7 @@ func _icon(i: int, p: Vector2, k: Color):
 func _rank(S: Vector2):
 	var s: Dictionary = G.stats; tx(Vector2(118, 130), "THE LINE IS OPEN" if s.get("ending", 0) == 1 else "SILENCE, AT LAST", 36, Color(INK, .8)); tx(Vector2(118, 190), "YOUR CALLSIGN", 24, AMB, 0, -1, FB)
 	if rk > .6: var z := int(128 + 60 * exp(-(rk - .6) * 9)); tx(Vector2(114, 306), G.rank(), z, INK, 0, -1, FB); tx(Vector2(120, 350), RANKS.get(G.rank(), ""), 28, Color(INK, .75))
-	var rows := [["Time", "%d:%02d%s" % [int(s.time) / 60, int(s.time) % 60, "   NEW BEST" if res.get("new_best", false) else ""]], ["Alarms", str(s.alerts)], ["Rewinds", str(s.rewinds)], ["Put to sleep", str(s.kos)], ["Voices stolen", "%d / 7" % G.tapes.size()], ["Dr. Hale's tapes", "%d / 3" % G.logs.size()], ["Way in", Store.WAYS.get(s.get("way", ""), "-")], ["Seconds spent as a vending machine", "%d" % int(s.vending)], ["Biscuit", "came home with you" if G.dog_friend else "still out in the rain"]]
+	var rows := [["Time", "%d:%02d%s" % [int(s.time) / 60, int(s.time) % 60, "   NEW BEST" if res.get("new_best", false) else ""]], ["Alarms", str(s.alerts)], ["Rewinds", str(s.rewinds) + ("   +%ds on the clock" % (15 * s.rewinds) if s.rewinds > 0 else "")], ["Put to sleep", str(s.kos)], ["Voices stolen", "%d / 7" % G.tapes.size()], ["Dr. Hale's tapes", "%d / 3" % G.logs.size()], ["Way in", Store.WAYS.get(s.get("way", ""), "-")], ["Seconds spent as a vending machine", "%d" % int(s.vending)], ["When he said run", "you ran" if s.get("obeyed", false) else ("you stood still" if s.get("refused", false) else "-")], ["Biscuit", "came home with you" if G.dog_friend else "still out in the rain"]]
 	for i in rows.size(): if rk > 1.2 + i * .14: var y := 430 + i * 46; tx(Vector2(120, y), rows[i][0], 29, Color(INK, .7)); tx(Vector2(540, y), rows[i][1], 29, INK, 0, -1, FB)
 	var x := S.x * .56; if rk > 2.4: tx(Vector2(x, 190), "FEATS", 24, AMB, 0, -1, FB)
 	var n := 0

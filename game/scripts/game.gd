@@ -6,7 +6,7 @@ signal toast(text)
 
 const WHO := {"marlow": "MARLOW", "hq": "CONTROL", "pa": "STATION P.A.", "choir": "CHOIR", "wren": "WREN", "serg": "SGT. VOSS", "doc": "DR. HALE (TAPE)", "g1": "GUARD", "g2": "GUARD", "g3": "GUARD", "g4": "GUARD"}
 const TAPE_NAMES := {"clear": "\"ALL CLEAR\"", "pass": "VOSS'S PASSPHRASE", "come": "\"COME HERE\"", "whistle": "BISCUIT'S WHISTLE", "chat": "GUARD GOSSIP", "snore": "SNORING", "hum": "THE LISTENER'S LULLABY"}
-const TAPE_HELP := {"clear": "cancels searches, answers radio checks", "pass": "opens the voice-locked door", "come": "calls guards over, no suspicion", "whistle": "Biscuit obeys whoever plays it", "chat": "mild distraction", "snore": "guards come to wake a colleague", "hum": "soothes the thing in the water"}
+const TAPE_HELP := {"clear": "cancels searches, answers radio checks", "pass": "opens the voice-locked door", "come": "calls guards over, no suspicion", "whistle": "Biscuit obeys whoever plays it", "chat": "nobody likes to hear himself", "snore": "guards come to wake a colleague", "hum": "soothes the thing in the water"}
 
 var player; var level; var hud; var weather; var listener; var dog
 var guards: Array = []
@@ -27,7 +27,7 @@ var tape_audio := {}
 var tape_i := 0
 var easy := true          # EASY is the default; NORMAL keeps the original rules
 var tips := {}; var safe_pos = null; var grab_grace := 0.0
-var darts := 5
+var darts := 3
 var cause := ""; var grace := 0.0      # why you were caught; seconds of peace after a rewind
 func serg_up() -> bool: return guards.any(func(g): return g.rank == "serg" and g.state != "down")
 ## Easy: a camera or the dog sends one man to look. Normal: full alarm.
@@ -55,17 +55,24 @@ func goal_pos():
 			if not power or not level.voice_door.locked: return Vector3(0, 0, 6)
 			if not level.grille.on: return Vector3(14, 0, 6)
 			if "pass" not in tapes and not serg_up(): return Vector3(14, 0, 9)   # nobody left to record: use the intake
-			return Vector3(0, 0, 9.8) if "pass" in tapes and door_clear() else Vector3(8.6, 0, 11.4)
-		2: return Vector3(-4, 0, -23.5)
+			return Vector3(0, 0, 9.8) if "pass" in tapes and door_clear() else Vector3(6.3, 0, 12.1)
+		2: return level.BOARD + Vector3(0, 0, .5) if level.real_play() and pair_posted() and tapes.size() else Vector3(-4, 0, -23.5)
 		3:
+			if horn_wanted(): return level.HORN + Vector3(0, 0, .6)
 			var f = level.next_feed(p)
 			return f if f != null else Vector3(-.6, 0, -57)
 		4: return Vector3(0, 0, -63)
 	return null
+## the two men in front of the way out, still at their post
+## somebody half asleep is standing in the way out, waiting for a drinks machine
+func thirsty_up() -> bool: return checkpoint == 2 and guards.any(func(g): return g.rank == "thirst" and g.state in ["patrol", "curious", "drink"])
+func pair_posted() -> bool: return not paged and time > quiet_t and guards.any(func(g): return g.post and g.state in ["patrol", "curious", "search"] and Vector2(g.global_position.x + 4, g.global_position.z + 19.3).length() < 4.0)
+## the Listener is standing on the boat feed, and you have something to play to it
+func horn_wanted() -> bool: return level.real_play() and tapes.size() > 0 and feeds.size() > 0 and 1 not in feeds and feeds.size() < 3 and is_instance_valid(listener) and listener.state not in ["lull", "stun", "sentry"] and listener._post >= 0 and level.next_feed(player.global_position) == level.FEEDS[1]
 var coins := 6
 var logs: Array = []
 var said := {}
-var dog_friend := false; var feeds: Array = []; var chatted := false   # power feeds already cut; the pair in the server hall have had their talk
+var dog_friend := false; var feeds: Array = []; var chatted := false; var paged := false; var paged_kind := ""; var quiet_t := -1.0   # power feeds already cut; the pair in the server hall have had their talk
 var stats := {"time": 0.0, "alerts": 0, "kos": 0, "vending": 0.0, "fed": 0, "rewinds": 0, "coins": 0, "seen": 0}
 var sens := 0.0025
 var quality := 1; var invert := false; var vol := 1.0; var vol_music := .8; var shake_on := true
@@ -87,7 +94,7 @@ func _ready():
 		var p := AudioStreamPlayer.new(); p.bus = "Music"; p.stream = stream(m, true); p.volume_db = -60; add_child(p); _music[m] = p
 
 func new_game():
-	checkpoint = 0; tapes = []; tape_audio = {}; tape_i = 0; darts = 5; coins = 6; tips = {}; safe_pos = null; logs = []; said = {}; dog_friend = false; feeds = []; chatted = false; set_meta("pier_said", -99.0)
+	checkpoint = 0; tapes = []; tape_audio = {}; tape_i = 0; darts = 3; coins = 6; tips = {}; safe_pos = null; logs = []; said = {}; dog_friend = false; feeds = []; chatted = false; paged = false; quiet_t = -1.0; set_meta("pier_said", -99.0)
 	stats = {"time": 0.0, "alerts": 0, "kos": 0, "vending": 0.0, "fed": 0, "rewinds": 0, "coins": 0, "seen": 0}
 
 func reset_world():
@@ -130,11 +137,12 @@ func speak(id: String, node: Node3D, kind_override := "", vol := 3.0) -> float:
 	var s := stream(id)
 	if s == null: return 0.0
 	var p := AudioStreamPlayer3D.new(); p.stream = s; p.bus = "World"; p.unit_size = 7.0; p.max_distance = 38.0; p.volume_db = vol
+	var far: bool = checkpoint >= 2 and id in ["s_pass", "door_ok", "door_no"]; if far: p.volume_db = vol - 12.0   # the front door is behind you: its small talk stays outside
 	node.add_child(p); p.position.y = 1.6; p.play(); p.finished.connect(p.queue_free)
 	var kind: String = kind_override; var d := s.get_length()
 	if lines.has(id):
 		if kind == "": kind = lines[id].k
-		if is_instance_valid(player) and node.global_position.distance_to(player.global_position) < 24: subtitle.emit(WHO.get(lines[id].s, ""), lines[id].t, d)
+		if is_instance_valid(player) and node.global_position.distance_to(player.global_position) < 24 and not far: subtitle.emit(WHO.get(lines[id].s, ""), lines[id].t, d)
 	speaking.append({"id": id, "kind": kind, "node": node, "t0": time, "end": time + d, "player": p})
 	return d
 
@@ -158,11 +166,21 @@ var _cur := ""
 ## Radio silence. hush_radio() keeps Marlow quiet while something more important is being said; the storm lesson reserves the air for itself.
 var voss_eta := 99.0; var voss_t := -9.0; var _air := 0.0; var _lesson := 0.0
 func hush_radio(secs: float): _air = maxf(_air, time + secs)
+## a line whose moment has gone leaves the queue, so that nobody waits for it
+func stale(id: String) -> bool:
+	if id == "m_yard" and ("pass" in tapes or not serg_up()): return true
+	if id == "m_board" and is_instance_valid(level) and (stats.has("board") or not pair_posted() or paged or not chatted): return true   # nobody left to play it to
+	if id == "m_crawl" and is_instance_valid(player) and not player.hint_low: return true
+	return false
 func may_air(id: String) -> bool:
 	if id == "m_barrier": return checkpoint == 1 and "pass" not in tapes
 	if id == "m_yard" and (checkpoint > 1 or is_instance_valid(player) and player.global_position.z < 29): return false
 	if id == "m_dog" and checkpoint == 1 and not said.has("m_boom") and is_instance_valid(player) and player.global_position.z > 29: return false   # the storm lesson and the yard come first
 	if id.begins_with("log") or id == "lie": return true   # you asked for these
+	if phase == "alert" or guards.any(func(g): return g.state == "alert"): return id in ["m_order", "m_vend"]   # nobody chats while you are being shot at
+	if phase == "search" and id in ["m_dog", "m_yard", "m_inside", "m_horn", "m_board", "m_prints"]: return false
+	if id == "m_pell" and player.disguised: return false
+	if id == "m_pell2" and not (thirsty_up() and not player.disguised): return false
 	if time < _lesson: return id in ["m_flash", "m_boom"]
 	return time >= _air and not (checkpoint == 1 and time - voss_t < .6 and voss_eta < 8.0)   # and the last seconds before he speaks are kept clear
 func radio_idle(id: String) -> bool: return not (_radio.playing and _cur == id) and not _radio_q.any(func(q): return q[0] == id)
@@ -226,7 +244,7 @@ func _process(dt):
 		if p.playing and p.volume_db <= -59 and m != _mus_now: p.stop()
 	if get_tree().paused: return
 	while not _radio_q.is_empty() and time > _radio_q[0][1]: _radio_q.pop_front()
-	_radio_q = _radio_q.filter(func(q): return time <= q[1])
+	_radio_q = _radio_q.filter(func(q): return time <= q[1] and not stale(q[0]))
 	var nx := -1
 	if not _radio.playing: for i in _radio_q.size(): if may_air(_radio_q[i][0]): nx = i; break
 	if nx >= 0:
@@ -301,12 +319,12 @@ func play_tape(kind: String, node: Node3D, src: Node):
 	var p := AudioStreamPlayer3D.new(); p.stream = stream(id); p.bus = "World"; p.unit_size = 8; p.max_distance = 45; p.volume_db = 4; node.add_child(p); p.play(); p.finished.connect(p.queue_free)
 	if src == player: var pl: Dictionary = stats.get("played", {}); pl[kind] = pl.get(kind, 0) + 1; stats["played"] = pl
 	var pos := node.global_position; level.ring(pos, 20.0, Color(.38, .95, .76), 1.4)
-	if lines.has(id): subtitle.emit("PARROT", lines[id].t, lines[id].d)
+	if lines.has(id): subtitle.emit("PARROT" if src != null else "SPEAKER", lines[id].t, lines[id].d)
 	var d: float = p.stream.get_length()
 	if kind == "clear" and radio_check != null: _radio_answered()
 	if is_instance_valid(listener): listener.hear_tape(pos, kind, d, node)
 	if is_instance_valid(dog): dog.hear_tape(pos, kind, src)
-	for g in guards: if g.global_position.distance_to(pos) < 20.0: g.hear_tape(pos, kind, d)
+	for g in guards: if g.global_position.distance_to(pos) < 20.0 and not g.board: g.hear_tape(pos, kind, d)
 	if is_instance_valid(level):
 		if kind == "pass": level.voice_door_hear(pos, d)
 		else: level.door_wrong(pos, kind, d)
@@ -323,7 +341,7 @@ func _radio_check(dt):
 	if phase != "calm" or not is_instance_valid(radio_check.guard) or radio_check.guard.state != "down": radio_check = null; return
 	radio_check.t -= dt
 	if radio_check.t <= 0 and not radio_check.asked:
-		radio_check.asked = true; radio_check.t = d(30.0, 15.0); radio("hq_check", false, true); radio("m_radio")
+		radio_check.asked = true; radio_check.t = d(30.0, 15.0); radio("hq_check", false, true); if "clear" in tapes: radio("m_radio")
 	elif radio_check.asked and radio_check.t <= 0:
 		radio("hq_bad", false, true); var p: Vector3 = radio_check.guard.global_position; radio_check = null
 		var l := guards.filter(func(g): return g.can_task() and g.zone != "inside" or g.can_task() and is_indoors(p)); l.sort_custom(func(a, b): return a.global_position.distance_to(p) < b.global_position.distance_to(p))
@@ -354,6 +372,6 @@ func rank() -> String:
 	if stats.alerts == 0 and stats.rewinds == 0 and stats.get("played", {}).size() >= 2: return "LYREBIRD"
 	if tapes.size() >= 7: return "MOCKINGBIRD"
 	if stats.kos >= 6: return "SHRIKE"
-	if stats.time < 300: return "SWIFT"
+	if stats.time < 300 and stats.rewinds == 0: return "SWIFT"
 	if stats.alerts >= 5: return "FOGHORN"
 	return "STARLING"
